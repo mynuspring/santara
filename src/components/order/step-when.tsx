@@ -117,14 +117,18 @@ export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void
                     <span className={cx("font-display text-lg leading-none sm:text-[22px]", !selectable && "line-through")}>
                       {dayNum}
                     </span>
-                    <span
-                      className={cx(
-                        "mt-1 text-[9px] font-semibold uppercase tracking-[0.12em] sm:text-[10px]",
-                        isSelected ? "text-white/80" : state === "low" ? "text-primary" : "text-muted",
-                      )}
-                    >
-                      {note}
-                    </span>
+                    {state === "open" ? (
+                      <span aria-hidden="true" className={cx("mt-1.5 size-1 rounded-full", isSelected ? "bg-white/80" : "bg-primary/60")} />
+                    ) : (
+                      <span
+                        className={cx(
+                          "mt-1 text-[9px] font-semibold uppercase tracking-[0.12em] sm:text-[10px]",
+                          isSelected ? "text-white/80" : state === "low" ? "text-primary" : "text-muted",
+                        )}
+                      >
+                        {note}
+                      </span>
+                    )}
                     {isSelected && (
                       <span
                         aria-hidden="true"
