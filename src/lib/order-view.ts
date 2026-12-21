@@ -1,0 +1,76 @@
+import "server-only";
+import { db } from "@/lib/supabase/server";
+import { tokenMatches } from "@/lib/tokens";
+
+export interface OrderView {
+  id: string;
+  orderNo: string;
+  status: string;
+  /** pending_payment whose hold has run out is shown as expired */
+  displayStatus: string;
+  customerName: string;
+  collectorName: string | null;
+  remarks: string | null;
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  holdExpiresAt: string | null;
+  paidAt: string | null;
+  bakeDay: { id: string; date: string; pickupStart: string; pickupEnd: string };
+  items: {
+    productName: string;
+    variantLabel: string;
+    cut: string | null;
+    optionLabel: string | null;
+    qty: number;
+    lineTotalCents: number;
+  }[];
+}
+
+/** Load an order for the customer status page. Returns null unless the view token matches. */
+export async function getOrderForView(orderNo: string, token: string | null): Promise<OrderView | null> {
+  const { data, error } = await db()
+    .from("orders")
+    .select(
+      "id, order_no, view_token_hash, status, collector_name, remarks, subtotal_cents, discount_cents, total_cents, hold_expires_at, paid_at, " +
+        "customer (name), bake_day (id, date, pickup_start, pickup_end), " +
+        "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty, line_total_cents)",
+    )
+    .eq("order_no", orderNo)
+    .maybeSingle();
+  if (error) throw new Error(`getOrderForView: ${error.message}`);
+  if (!data) return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const o = data as any;
+  if (!tokenMatches(token, o.view_token_hash)) return null;
+
+  const holdOver = o.status === "pending_payment" && o.hold_expires_at && new Date(o.hold_expires_at) <= new Date();
+  return {
+    id: o.id,
+    orderNo: o.order_no,
+    status: o.status,
+    displayStatus: holdOver ? "expired" : o.status,
+    customerName: o.customer?.name ?? "",
+    collectorName: o.collector_name,
+    remarks: o.remarks,
+    subtotalCents: o.subtotal_cents,
+    discountCents: o.discount_cents,
+    totalCents: o.total_cents,
+    holdExpiresAt: o.hold_expires_at,
+    paidAt: o.paid_at,
+    bakeDay: {
+      id: o.bake_day.id,
+      date: o.bake_day.date,
+      pickupStart: o.bake_day.pickup_start,
+      pickupEnd: o.bake_day.pickup_end,
+    },
+    items: (o.order_item ?? []).map((i: Record<string, unknown>) => ({
+      productName: i.product_name_snapshot as string,
+      variantLabel: i.variant_label_snapshot as string,
+      cut: (i.cut as string) ?? null,
+      optionLabel: (i.option_label as string) ?? null,
+      qty: i.qty as number,
+      lineTotalCents: i.line_total_cents as number,
+    })),
+  };
+}
