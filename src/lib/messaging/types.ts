@@ -3,7 +3,7 @@
  * WhatsApp Cloud API, or another BSP) can be chosen later without touching
  * order code.
  */
-export type TemplateName = "order_confirmed";
+export type TemplateName = "order_confirmed" | "order_ready";
 
 export interface OutgoingMessage {
   /** E.164 phone number */
