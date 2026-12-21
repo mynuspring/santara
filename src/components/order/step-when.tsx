@@ -1,13 +1,17 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
 import { unitsToFullCakes } from "@/lib/pricing";
-import { formatBakeDate, formatClock, formatDateTime } from "@/lib/time";
+import { formatBakeDate, formatClock, formatDateTime, todayMY } from "@/lib/time";
+import { addMonths, compareMonths, monthGrid, monthLabel, monthOf, type MonthKey } from "@/lib/calendar";
 import { OUTLET } from "@/lib/outlet";
 import { useDraft } from "./store";
-import { btn, card, cx } from "@/components/ui/styles";
+import { btn, cx } from "@/components/ui/styles";
 
-const LOW_UNITS = 40; // show "N cakes left" at 20 full cakes or fewer
+const LOW_UNITS = 40; // show "N left" at 20 full cakes or fewer
+const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export function dayState(d: BakeDay): "open" | "low" | "soldout" | "closed" {
   if (d.isOrderable) return d.remainingUnits <= LOW_UNITS ? "low" : "open";
@@ -17,82 +21,189 @@ export function dayState(d: BakeDay): "open" | "low" | "soldout" | "closed" {
 
 export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void }) {
   const { bakeDayId, setBakeDay } = useDraft();
-  const visible = days.slice(0, 18);
+  const today = todayMY();
+  const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
+  const selected = days.find((d) => d.id === bakeDayId) ?? null;
+
+  // Months the customer can browse: this month up to the last month with a bake day.
+  const firstMonth = monthOf(today);
+  const lastMonth = days.length ? monthOf(days[days.length - 1].date) : firstMonth;
+  const firstOpen = days.find((d) => d.isOrderable);
+  const [month, setMonth] = useState<MonthKey>(() =>
+    monthOf(selected?.date ?? firstOpen?.date ?? today),
+  );
+  const canPrev = compareMonths(month, firstMonth) > 0;
+  const canNext = compareMonths(month, lastMonth) < 0;
+  const label = monthLabel(month);
+  const weeks = monthGrid(month);
+  const openThisMonth = days.some((d) => d.isOrderable && compareMonths(monthOf(d.date), month) === 0);
 
   return (
     <div>
-      <div className={cx(card, "flex flex-col gap-1 bg-leaf-soft p-4 text-sm sm:flex-row sm:items-center sm:justify-between")}>
-        <div>
-          <p className="font-bold">Pick-up only at {OUTLET.name}</p>
-          <p className="text-muted">{OUTLET.address}</p>
-        </div>
-        <a href={OUTLET.mapsUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline">
+      <p className="text-sm text-muted">
+        Pick-up only at {OUTLET.name}, {OUTLET.address}.{" "}
+        <a href={OUTLET.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-4">
           Map
         </a>
+      </p>
+
+      <div className="mt-6 rounded-[20px] border border-line bg-surface px-4 py-6 sm:px-8 sm:py-8">
+        {/* Month header */}
+        <div className="flex items-center justify-between">
+          <MonthButton dir="prev" disabled={!canPrev} onClick={() => setMonth(addMonths(month, -1))} />
+          <div className="text-center" aria-live="polite">
+            <p className="font-display text-3xl tracking-[-0.02em] sm:text-4xl">{label.month}</p>
+            <p className="eyebrow mt-1">{label.year}</p>
+          </div>
+          <MonthButton dir="next" disabled={!canNext} onClick={() => setMonth(addMonths(month, 1))} />
+        </div>
+
+        {/* Grid */}
+        <div role="radiogroup" aria-label={`Bake days in ${label.month} ${label.year}`} className="mt-8">
+          <div className="grid grid-cols-7 text-center" aria-hidden="true">
+            {WEEKDAYS.map((w, i) => (
+              <span key={i} className="pb-3 text-[11px] font-semibold tracking-[0.2em] text-muted">
+                {w}
+              </span>
+            ))}
+          </div>
+          {weeks.map((week, wi) => (
+            <div key={wi} className="grid grid-cols-7 gap-1 sm:gap-2">
+              {week.map((date, di) => {
+                if (!date) return <span key={di} />;
+                const day = byDate.get(date);
+                const dayNum = Number(date.slice(8));
+                const isToday = date === today;
+
+                if (!day) {
+                  return (
+                    <span
+                      key={date}
+                      className="flex aspect-square flex-col items-center justify-center text-[15px] text-ink/25 sm:aspect-[5/4]"
+                      aria-hidden={!isToday}
+                    >
+                      <span className={cx(isToday && "font-semibold text-ink")}>{dayNum}</span>
+                      {isToday && <span className="mt-1 h-px w-4 bg-ink" />}
+                    </span>
+                  );
+                }
+
+                const state = dayState(day);
+                const selectable = state === "open" || state === "low";
+                const isSelected = day.id === bakeDayId;
+                const cakesLeft = unitsToFullCakes(day.remainingUnits);
+                const note =
+                  state === "soldout" ? "Sold out" : state === "closed" ? "Closed" : state === "low" ? `${cakesLeft} left` : "Open";
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-disabled={!selectable}
+                    aria-label={`${WEEKDAY_NAMES[di]} ${formatBakeDate(date)}, ${note === "Open" ? "open" : note}${
+                      selectable ? `, order by ${formatDateTime(day.cutoffAt)}` : ""
+                    }`}
+                    onClick={() => selectable && setBakeDay(day.id)}
+                    className={cx(
+                      "relative flex aspect-square flex-col items-center justify-center rounded-[12px] transition duration-150 sm:aspect-[5/4]",
+                      isSelected
+                        ? "bg-primary text-white shadow-[0_8px_20px_rgb(122_62_29/25%)]"
+                        : selectable
+                          ? "bg-accent-soft/70 text-ink hover:bg-accent-soft hover:ring-1 hover:ring-primary/30"
+                          : "cursor-not-allowed text-ink/35",
+                    )}
+                  >
+                    <span className={cx("font-display text-lg leading-none sm:text-[22px]", !selectable && "line-through")}>
+                      {dayNum}
+                    </span>
+                    <span
+                      className={cx(
+                        "mt-1 text-[9px] font-semibold uppercase tracking-[0.12em] sm:text-[10px]",
+                        isSelected ? "text-white/80" : state === "low" ? "text-primary" : "text-muted",
+                      )}
+                    >
+                      {note}
+                    </span>
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-white ring-2 ring-surface"
+                      >
+                        <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <path d="M3.5 8.5l3 3 6-6.5" />
+                        </svg>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        {!openThisMonth && (
+          <p className="mt-6 text-center text-sm text-muted">
+            No open bake days this month.{" "}
+            {canNext && (
+              <button type="button" className="text-ink underline underline-offset-4" onClick={() => setMonth(addMonths(month, 1))}>
+                See next month
+              </button>
+            )}
+          </p>
+        )}
+
+        {/* Legend */}
+        <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 border-t border-line pt-5 text-xs text-muted">
+          <span className="flex items-center gap-2">
+            <span className="size-3 rounded-[4px] bg-accent-soft" aria-hidden="true" /> Bake day
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="size-3 rounded-[4px] bg-primary" aria-hidden="true" /> Your pick
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-px w-3 bg-ink" aria-hidden="true" /> Today
+          </span>
+        </div>
       </div>
 
-      {visible.length === 0 ? (
-        <p className="mt-6 text-muted">No bake days are open right now. New days are added every week.</p>
-      ) : (
-        <div role="radiogroup" aria-label="Bake day" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {visible.map((d) => {
-            const state = dayState(d);
-            const selectable = state === "open" || state === "low";
-            const selected = d.id === bakeDayId;
-            const cakesLeft = unitsToFullCakes(d.remainingUnits);
-            const reason =
-              state === "soldout" ? "Sold out" : state === "closed" ? "Orders closed" : state === "low" ? `${cakesLeft} cakes left` : "Open";
-            return (
-              <button
-                key={d.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-disabled={!selectable}
-                aria-label={`${formatBakeDate(d.date)}, ${reason}${selectable ? `, order by ${formatDateTime(d.cutoffAt)}` : ""}`}
-                onClick={() => selectable && setBakeDay(d.id)}
-                className={cx(
-                  "relative flex flex-col items-start rounded-[var(--radius-card)] border-2 p-4 text-left transition duration-150",
-                  selected
-                    ? "border-primary bg-surface shadow-[var(--shadow-card)]"
-                    : selectable
-                      ? "border-line bg-surface hover:border-primary/50"
-                      : "cursor-not-allowed border-line/60 bg-bg text-muted",
-                )}
-              >
-                <span className="block font-display text-xl">{formatBakeDate(d.date)}</span>
-                <span className="mt-1 block text-xs">
-                  Collect {formatClock(d.pickupStart)} to {formatClock(d.pickupEnd)}
-                </span>
-                <span
-                  className={cx(
-                    "mt-3 inline-block rounded-full px-2 py-0.5 text-xs font-bold",
-                    state === "open" && "bg-leaf-soft text-leaf",
-                    state === "low" && "bg-accent-soft text-ink",
-                    (state === "soldout" || state === "closed") && "bg-danger-soft text-danger",
-                  )}
-                >
-                  {reason}
-                </span>
-                {selectable && (
-                  <span className="mt-2 block text-xs text-muted">Order by {formatDateTime(d.cutoffAt)}</span>
-                )}
-                {selected && (
-                  <span aria-hidden="true" className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-full bg-primary text-xs text-white">
-                    ✓
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* Selected day summary */}
+      <div className="mt-6 min-h-[52px]" aria-live="polite">
+        {selected ? (
+          <p className="text-[15px]">
+            <span className="font-display text-xl">{formatBakeDate(selected.date)}</span>
+            <span className="text-muted">
+              {" "}
+              · collect {formatClock(selected.pickupStart)} to {formatClock(selected.pickupEnd)} · order by{" "}
+              {formatDateTime(selected.cutoffAt)}
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-muted">Choose a highlighted day. We bake Friday to Sunday.</p>
+        )}
+      </div>
 
-      <div className="mt-8 flex justify-end">
+      <div className="mt-4 flex justify-end">
         <button type="button" onClick={onNext} disabled={!bakeDayId} className={cx(btn.base, btn.primary)}>
           Continue to cakes
         </button>
       </div>
     </div>
+  );
+}
+
+function MonthButton({ dir, disabled, onClick }: { dir: "prev" | "next"; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === "prev" ? "Previous month" : "Next month"}
+      className="flex size-11 items-center justify-center rounded-full border border-line text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line"
+    >
+      <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+        <path d={dir === "prev" ? "M10 3L5 8l5 5" : "M6 3l5 5-5 5"} />
+      </svg>
+    </button>
   );
 }
