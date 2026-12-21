@@ -1,7 +1,7 @@
 /** Shared class strings so buttons and cards look the same everywhere. */
 export const btn = {
   base:
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-bold transition duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50",
   primary: "bg-primary text-white hover:bg-primary-dark active:scale-[0.98]",
   secondary: "border border-ink/15 bg-surface text-ink hover:border-ink/40",
   ghost: "text-primary hover:bg-primary/5",

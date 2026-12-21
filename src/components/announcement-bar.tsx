@@ -22,22 +22,20 @@ export async function AnnouncementBar() {
   ];
 
   return (
-    <div className="ribbon overflow-hidden bg-primary text-[13px] font-semibold text-accent-soft">
+    <div className="ribbon overflow-hidden bg-ink text-[11px] font-medium uppercase tracking-[0.18em] text-[#f6ead9]/85">
       {/* Screen readers get the list once, not the visual loop. */}
       <ul className="sr-only">
         {items.map((t) => (
           <li key={t}>{t}</li>
         ))}
       </ul>
-      <div aria-hidden="true" className="ribbon-track flex w-max py-2">
+      <div aria-hidden="true" className="ribbon-track flex w-max py-2.5">
         {[0, 1].map((copy) => (
           <div key={copy} className="flex shrink-0">
             {[...items, ...items].map((t, i) => (
-              <span key={i} className="flex items-center gap-6 px-3 whitespace-nowrap">
+              <span key={i} className="flex items-center gap-10 px-5 whitespace-nowrap">
                 {t}
-                <svg viewBox="0 0 12 12" className="size-2.5 text-accent" fill="currentColor">
-                  <path d="M6 0l1.6 4.4L12 6l-4.4 1.6L6 12 4.4 7.6 0 6l4.4-1.6z" />
-                </svg>
+                <span className="size-1 rounded-full bg-accent" />
               </span>
             ))}
           </div>
