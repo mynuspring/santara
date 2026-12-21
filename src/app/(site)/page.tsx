@@ -113,7 +113,7 @@ export default async function Home() {
           <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((p) => (
               <li key={p.id} className={cx(card, "flex flex-col overflow-hidden")}>
-                <ProductArt slug={p.slug} className="h-auto w-full" />
+                <ProductArt slug={p.slug} imageUrl={p.imageUrl} className="h-auto w-full" />
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="text-xl">{p.name}</h3>
                   <p className="mt-1 text-sm text-muted">{p.shortDesc}</p>

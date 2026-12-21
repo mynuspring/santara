@@ -101,7 +101,7 @@ function ProductConfigurator({ product }: { product: CatalogProduct }) {
 
   return (
     <li className={cx(card, "flex flex-col overflow-hidden")}>
-      <ProductArt slug={product.slug} className="h-28 w-full object-cover" />
+      <ProductArt slug={product.slug} imageUrl={product.imageUrl} className="h-28 w-full object-cover" />
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-lg">{product.name}</h3>
         <p className="text-sm text-muted">{product.shortDesc}</p>
