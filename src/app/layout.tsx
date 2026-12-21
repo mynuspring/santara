@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/fraunces";
+import "@fontsource-variable/fraunces/soft.css";
+import "@fontsource-variable/fraunces/soft-italic.css";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 

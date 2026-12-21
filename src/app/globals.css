@@ -40,6 +40,12 @@ h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.01em;
+  /* Rounder, softer Fraunces: warmer for a bakery than the sharp default. */
+  font-variation-settings: "SOFT" 100;
+}
+
+.font-display {
+  font-variation-settings: "SOFT" 100;
 }
 
 :focus-visible {
@@ -52,4 +58,46 @@ h1, h2, h3 {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* ---- Storefront polish ---- */
+
+/* Announcement ribbon: a slow loop of the facts customers ask about most. */
+@keyframes ribbon {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ribbon-track {
+  animation: ribbon 40s linear infinite;
+}
+.ribbon:hover .ribbon-track,
+.ribbon:focus-within .ribbon-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-track { animation: none; }
+}
+
+/* Wavy top edge, like a paper cake liner. Used on occasion cards. */
+.liner-top {
+  --liner: radial-gradient(circle at 50% 0, transparent 11px, #000 12px);
+  -webkit-mask: var(--liner) 0 0 / 24px 100% repeat-x;
+  mask: var(--liner) 0 0 / 24px 100% repeat-x;
+  -webkit-mask-position: 0 0;
+}
+
+/* Soft paper grain on warm sections. */
+.grain {
+  background-image: radial-gradient(rgb(122 62 29 / 7%) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+/* Fade-up on first paint, staggered by --d. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
 }
