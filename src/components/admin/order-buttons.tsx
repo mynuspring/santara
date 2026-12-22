@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   addOrderNote,
@@ -104,11 +105,25 @@ export function RefundForm({ orderId, totalCents, refundedCents }: { orderId: st
   );
 }
 
+/** Chosen orders travel to the labels page in its address, which has a length limit. */
+const MAX_PRINT = 300;
+
 /**
- * Wraps a list of orders: tick some (OrderTick), then mark them collected together.
- * Asks once more before it changes anything.
+ * Wraps a list of orders: tick some (OrderTick), then print their bag labels or mark them
+ * collected together. Collecting asks once more first; printing opens the labels page at `labelsHref`.
  */
-export function BulkCollect({ warning, children }: { warning?: string; children: React.ReactNode }) {
+export function BulkOrders({
+  collect = true,
+  labelsHref,
+  warning,
+  children,
+}: {
+  collect?: boolean;
+  labelsHref?: string;
+  warning?: string;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
   const [state, action, pending] = useActionState(markOrdersCollected, null);
   const list = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
@@ -130,13 +145,22 @@ export function BulkCollect({ warning, children }: { warning?: string; children:
     return () => observer.disconnect();
   }, [recount]);
 
+  const printTicked = () => {
+    const chosen = boxes().flatMap((b) => (b.checked && b.dataset.orderNo ? [b.dataset.orderNo] : []));
+    router.push(`${labelsHref}?order=${chosen.map(encodeURIComponent).join(",")}`);
+  };
+
   const orders = `${count} ${count === 1 ? "order" : "orders"}`;
   return (
     <div onChange={recount}>
       {/* Always present, so the result stays on screen after the last row is gone. */}
       <form
-        id="collect-form"
+        id="bulk-form"
         action={action}
+        // Enter on a tick box also submits: only the confirm button may.
+        onSubmit={(e) => {
+          if (!asking) e.preventDefault();
+        }}
         className={cx(
           "sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)]",
           total === 0 && !state && "hidden",
@@ -155,7 +179,9 @@ export function BulkCollect({ warning, children }: { warning?: string; children:
             Tick all {total}
           </label>
         )}
+        {total > 0 && !collect && count === 0 && <span className="text-sm text-muted">Tick orders to print only their labels.</span>}
         {total > 0 &&
+          collect &&
           (asking ? (
             <>
               <span className="text-sm">
@@ -174,6 +200,16 @@ export function BulkCollect({ warning, children }: { warning?: string; children:
               {count === 0 ? "Tick the orders collected" : `Mark ${orders} collected`}
             </button>
           ))}
+        {labelsHref && count > 0 && !asking && (
+          <button
+            type="button"
+            disabled={count > MAX_PRINT}
+            onClick={printTicked}
+            className={cx(btn.base, collect ? btn.secondary : btn.primary)}
+          >
+            {count > MAX_PRINT ? `Print up to ${MAX_PRINT} orders at a time` : `Print labels for ${orders}`}
+          </button>
+        )}
         <Result state={state} />
       </form>
       <div ref={list}>{children}</div>
@@ -181,14 +217,15 @@ export function BulkCollect({ warning, children }: { warning?: string; children:
   );
 }
 
-/** The tick box for one order inside BulkCollect. */
+/** The tick box for one order inside BulkOrders. */
 export function OrderTick({ orderId, orderNo }: { orderId: string; orderNo: string }) {
   return (
     <input
       type="checkbox"
       name="orderId"
       value={orderId}
-      form="collect-form"
+      data-order-no={orderNo}
+      form="bulk-form"
       aria-label={`Tick ${orderNo}`}
       className="size-7 shrink-0 accent-primary"
     />

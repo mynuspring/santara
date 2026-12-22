@@ -4,7 +4,7 @@ import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { canCollect } from "@/lib/pickup";
-import { BulkCollect, OrderTick } from "@/components/admin/order-buttons";
+import { BulkOrders, OrderTick } from "@/components/admin/order-buttons";
 import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
 import { shortLabel } from "@/lib/pricing";
 import { btn, cx, input } from "@/components/ui/styles";
@@ -95,7 +95,7 @@ export default async function OrdersPage({
         {orders.length === 200 && " (showing the latest 200)"}
       </p>
       <div className="mt-2">
-        <BulkCollect>
+        <BulkOrders>
       <div className="mt-2 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="bg-bg text-left text-xs uppercase tracking-wider text-muted">
@@ -163,7 +163,7 @@ export default async function OrdersPage({
           </tbody>
         </table>
       </div>
-        </BulkCollect>
+        </BulkOrders>
       </div>
     </div>
   );

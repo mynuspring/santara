@@ -17,7 +17,7 @@ const PER_SHEET = 10;
 
 /**
  * Bag labels for one bake day: one per collection bag, printed together. Shows the
- * orders that still need a label, all uncollected orders, or a single order.
+ * orders that still need a label, all uncollected orders, or only chosen ones (?order=A,B).
  */
 export default async function LabelsPage({
   params,
@@ -33,13 +33,14 @@ export default async function LabelsPage({
   if (!day) notFound();
 
   const large = sp.paper === "roll";
+  const chosen = sp.order ? new Set(sp.order.split(",")) : null;
   const all = sp.show === "all";
   const skip = large ? 0 : Math.min(PER_SHEET - 1, Math.max(0, Math.trunc(Number(sp.skip)) || 0));
   const dayOrders = (await listOrders({ bakeDayId: id, status: "paid_all", limit: 2000 })).sort(byPickupTime);
   const orders = dayOrders.filter((o) => {
     const stage = pickupStage(o);
     if (stage === "attention" || stage === "collected") return false;
-    if (sp.order) return o.orderNo === sp.order;
+    if (chosen) return chosen.has(o.orderNo);
     return all || needsLabel(o);
   });
   const held = dayOrders.filter((o) => o.status === "paid_overbooked").length;
@@ -70,8 +71,8 @@ export default async function LabelsPage({
         <h1 className="mt-3 text-3xl">Bag labels · {formatBakeDate(day.date, { year: true })}</h1>
         <p className="mt-1 text-sm text-muted">
           {labels.length} {labels.length === 1 ? "label" : "labels"} for {orders.length} {orders.length === 1 ? "order" : "orders"}
-          {sp.order ? ` (${sp.order} only)` : all ? ", everything not collected yet" : " that still need one"}.
-          {!cutoffPassed && ` Orders close ${formatDateTime(day.cutoff_at)}, so more may come in.`}
+          {chosen ? (chosen.size === 1 ? ` (${sp.order} only)` : ", only the ones you ticked") : all ? ", everything not collected yet" : " that still need one"}.
+          {!chosen && !cutoffPassed && ` Orders close ${formatDateTime(day.cutoff_at)}, so more may come in.`}
         </p>
         {held > 0 && (
           <p className="mt-3 rounded-[var(--radius-input)] bg-danger-soft px-4 py-3 text-sm text-danger">
@@ -118,7 +119,7 @@ export default async function LabelsPage({
         </div>
         {labels.length === 0 && (
           <p className="py-10 text-center text-muted">
-            {sp.order ? "This order doesn't need a label." : "Every paid order has its label."}
+            {chosen ? "No label to print: already collected, or waiting for the owner." : "Every paid order has its label."}
           </p>
         )}
       </div>
