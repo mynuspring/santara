@@ -2,21 +2,23 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
+import type { PickupSlot } from "@/lib/pickup";
 import { shortLabel, type Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate } from "@/lib/time";
+import { formatBakeDate, formatHours } from "@/lib/time";
 import type { StepIndex } from "./store";
 import { card, cx } from "@/components/ui/styles";
 
 interface Props {
   day: BakeDay | null;
+  slot: PickupSlot | null;
   quote: Quote;
   onEdit: (s: StepIndex) => void;
 }
 
-export function OrderSummary({ day, quote, onEdit }: Props) {
+export function OrderSummary({ day, slot, quote, onEdit }: Props) {
   const [open, setOpen] = useState(false);
-  const body = <SummaryBody day={day} quote={quote} onEdit={onEdit} />;
+  const body = <SummaryBody day={day} slot={slot} quote={quote} onEdit={onEdit} />;
 
   return (
     <>
@@ -55,11 +57,14 @@ export function OrderSummary({ day, quote, onEdit }: Props) {
   );
 }
 
-function SummaryBody({ day, quote, onEdit }: Props) {
+function SummaryBody({ day, slot, quote, onEdit }: Props) {
   return (
     <dl className="mt-3 text-sm">
       <Row label="Bake day" onEdit={() => onEdit(0)}>
         {day ? formatBakeDate(day.date, { year: true }) : "Not chosen"}
+      </Row>
+      <Row label="Pick-up time" onEdit={day ? () => onEdit(0) : undefined}>
+        {slot ? formatHours(slot.from, slot.to) : "Not chosen"}
       </Row>
       <Row label="Get it">Pick-up at the outlet</Row>
       <Row label="Items" onEdit={day ? () => onEdit(1) : undefined}>

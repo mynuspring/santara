@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { twilioSender } from "./twilio";
 
 const cfg = { accountSid: "AC1", username: "SK1", password: "secret", from: "MG123" };
-const msg = { to: "+60123456789", channel: "sms" as const, template: "order_ready" as const, params: {}, text: "Hello" };
+const msg = { to: "+60123456789", channel: "sms" as const, template: "order_confirmed" as const, params: {}, text: "Hello" };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 describe("twilioSender", () => {

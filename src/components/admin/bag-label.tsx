@@ -7,6 +7,7 @@ export interface BagLabelData {
   bag: number;
   /** SVG markup of the QR code, made on the server from our own link */
   qr: string;
+  /** "Fri, 25 Dec, 10am to 11am" */
   pickup: string;
 }
 
@@ -49,7 +50,7 @@ export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }
         {hidden > 0 && <li className="font-bold">+ {hidden} more, scan for the full order</li>}
       </ul>
       {o.remarks && <div className={cx("shrink-0 italic", large ? "mb-[2mm] line-clamp-3" : "truncate")}>Note: {o.remarks}</div>}
-      <p className="flex justify-between gap-2 border-t border-black pt-[1mm] font-bold">
+      <p className={cx("flex justify-between gap-2 whitespace-nowrap border-t border-black pt-[1mm] font-bold", large ? "text-[14pt]" : "text-[10pt]")}>
         <span>{pickup}</span>
         <span>
           Bag {bag} of {o.bagCount}

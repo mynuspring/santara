@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BakeDay } from "@/lib/bake-days";
+import { pickupSlots } from "@/lib/pickup";
 import { quote, type CatalogProduct } from "@/lib/pricing";
 import { useDraft, STEPS, type StepIndex } from "./store";
 import { StepWhen } from "./step-when";
@@ -34,11 +35,12 @@ export function Wizard({ products, days, placeTestOrder }: WizardProps) {
 
 function WizardInner({ products, days, placeTestOrder }: WizardProps) {
   const router = useRouter();
-  const { step, setStep, bakeDayId, setBakeDay, bag, details } = useDraft();
+  const { step, setStep, bakeDayId, setBakeDay, pickupFrom, bag, details } = useDraft();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const day = days.find((d) => d.id === bakeDayId) ?? null;
+  const slot = (day && pickupSlots(day.pickupStart, day.pickupEnd).find((s) => s.from === pickupFrom)) ?? null;
   const q = useMemo(() => quote(products, bag), [products, bag]);
 
   // A saved draft may point at a day that has since closed or sold out.
@@ -62,7 +64,7 @@ function WizardInner({ products, days, placeTestOrder }: WizardProps) {
   }, [router]);
 
   const canEnter = (s: StepIndex): boolean => {
-    if (s >= 1 && !day?.isOrderable) return false;
+    if (s >= 1 && (!day?.isOrderable || !slot)) return false;
     if (s >= 2 && (q.lines.length === 0 || q.issues.length > 0 || (day && q.capacityUnits > day.remainingUnits)))
       return false;
     if (s >= 3 && Object.keys(validateDetails(details)).length > 0) return false;
@@ -130,10 +132,11 @@ function WizardInner({ products, days, placeTestOrder }: WizardProps) {
               <StepCakes products={products} day={day} quote={q} onNext={() => go(2)} onBack={() => go(0)} />
             )}
             {current === 2 && <StepDetails onNext={() => go(3)} onBack={() => go(1)} />}
-            {current === 3 && day && (
+            {current === 3 && day && slot && (
               <StepReview
                 placeTestOrder={placeTestOrder}
                 day={day}
+                slot={slot}
                 quote={q}
                 onBack={() => go(2)}
                 onRestart={(message) => {
@@ -151,7 +154,7 @@ function WizardInner({ products, days, placeTestOrder }: WizardProps) {
         </section>
 
         <aside className="lg:col-span-4">
-          <OrderSummary day={day} quote={q} onEdit={(s) => go(s)} />
+          <OrderSummary day={day} slot={slot} quote={q} onEdit={(s) => go(s)} />
         </aside>
       </div>
     </div>

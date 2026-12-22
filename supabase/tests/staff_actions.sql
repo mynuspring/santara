@@ -31,16 +31,17 @@ begin
 
   perform mark_order_paid(v_order_no, 'pr_staff_' || gen_random_uuid(), 6800, 'MYR', 'fpx', '{}');
 
-  -- Bulk ready picks up the paid order
-  select count(*) into n from staff_mark_day_ready(v_day, v_staff);
-  assert n = 1, 'one order marked ready';
-  assert (select status from orders where id = v_order) = 'ready';
+  -- Orders can no longer be marked ready
+  r := staff_set_order_status(v_order, 'ready', v_staff);
+  assert r->>'code' = 'BAD_TRANSITION', 'ready is gone: ' || r::text;
+  r := staff_set_order_status(v_order, 'in_production', v_staff);
+  assert (r->>'ok')::boolean, 'preparing: ' || r::text;
 
   -- Collected sets collected_at; undo clears it
   r := staff_set_order_status(v_order, 'completed', v_staff, 'Rider Ali');
   assert (r->>'ok')::boolean, 'collected: ' || r::text;
   assert (select collected_at is not null from orders where id = v_order), 'collected_at set';
-  r := staff_set_order_status(v_order, 'ready', v_staff);
+  r := staff_set_order_status(v_order, 'in_production', v_staff);
   assert (select collected_at is null from orders where id = v_order), 'undo clears collected_at';
 
   -- Every change is in order_event and audit_log

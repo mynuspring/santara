@@ -46,7 +46,7 @@ export function StepDetails({ onNext, onBack }: { onNext: () => void; onBack: ()
             aria-describedby={show("name") ? "name-error" : undefined}
           />
         </Field>
-        <Field id="phone" label="Mobile number" hint="We contact you here when your cakes are ready to pick up." error={show("phone")}>
+        <Field id="phone" label="Mobile number" hint="We contact you here about your order." error={show("phone")}>
           <input
             id="phone"
             className={input}

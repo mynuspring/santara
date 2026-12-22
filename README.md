@@ -28,7 +28,7 @@ Staff use `/admin`, signing in with an email and password. A one-time email link
 | Screen | What it does |
 | --- | --- |
 | `/admin` | Next bake days: cakes sold against capacity, paid and unpaid orders, revenue; alerts for overbooked orders and failed messages |
-| `/admin/collect` | Pick-up day: every paid order for one bake day in four steps (to label, preparing, ready to pick up, collected). Search by order number (e.g. `0042`), phone or name |
+| `/admin/collect` | Pick-up day: every paid order for one bake day in three steps (new, preparing, collected), in pick-up time order. Tick many orders to mark them collected together. Search by order number (e.g. `0042`), phone or name |
 | `/admin/bake-days/[id]/labels` | Bag labels, one per collection bag, printed together on A4 sticker sheets (10 per page, 99.1 × 57 mm) or a 100 × 150 mm label printer |
 | `/admin/orders` | All orders with filters by day, status and search; order page with items, customer, collector, payments, messages, history, notes and status changes |
 | `/admin/test-orders` | Owner only: place an order without paying, to try the whole flow, and delete test orders afterwards |
@@ -58,10 +58,11 @@ Expired holds stop counting towards capacity on their own; the cron job only tid
 
 ## From order to collection
 
-1. **To label.** Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, cakes and a QR code that opens the order for signed-in staff. Only orders without a label are included, so late orders print on their own.
-2. **Preparing.** "Labels are on the bags" moves those orders on.
-3. **Ready to pick up.** Tick the packed bags and mark them ready. Each customer (the person who ordered) is texted once. Any order whose text did not go out is listed with a "Send text" button and a WhatsApp link.
-4. **Collected.** Scan the label or search the number, then "Mark collected".
+1. **New.** The customer chooses a day and a one-hour pick-up time within its pick-up hours (there is no limit per hour). Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, items, pick-up time and a QR code that opens the order for signed-in staff. Only orders without a label are included, so late orders print on their own.
+2. **Preparing.** Printing the labels moves those orders here by itself. Browsers don't report a cancelled print window, so a cancelled print counts too; print again from the same page or with "Reprint labels".
+3. **Collected.** Tick the orders handed over, on `/admin/collect` or `/admin/orders`, and mark them collected together. Or scan a label and mark that one. "Undo collected" returns an order to Preparing.
+
+No message is sent to customers at these steps.
 
 The customer's order page shows the same steps. In the database, "preparing" is the `in_production` status and "collected" is `completed`.
 
@@ -95,7 +96,7 @@ See `.env.example`. On Vercel, add them under Project Settings > Environment Var
 | `HITPAY_API_KEY` | HitPay > Developers > API keys |
 | `HITPAY_WEBHOOK_SALT` | Salt of the webhook endpoint (HitPay > Developers > Webhooks) |
 | `MESSAGING_PROVIDER` | `console` until the WhatsApp provider is chosen |
-| `SMS_PROVIDER` | Empty until SMS is set up (staff see that nothing was sent). `twilio` sends, `console` only logs |
+| `SMS_PROVIDER` | Empty until SMS is needed; no text is sent at the moment. `twilio` sends, `console` only logs |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET` | Twilio credentials. `TWILIO_AUTH_TOKEN` works instead of the key and secret |
 | `TWILIO_FROM` | Messaging Service SID (`MG...`), number or registered sender name |
 | `CRON_SECRET` | Any long random string; protects `/api/cron/tick` |
@@ -163,7 +164,7 @@ Messages go through the `MessageSender` interface in `src/lib/messaging/types.ts
 
 ### SMS
 
-The "ready to pick up" text goes through `src/lib/messaging/`; to use a provider other than Twilio, add a sender there. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand, so keep to that when editing `readySmsText()` in `src/lib/pickup.ts`. It is kept to 160 characters so it is charged as one message. Failed texts are never retried by the nightly cron job; staff resend them from the board.
+Nothing sends a text at the moment. The channel and a Twilio sender are in `src/lib/messaging/` for when it is needed. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand. Failed texts are never retried by the nightly cron job.
 
 ### Cron
 

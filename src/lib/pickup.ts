@@ -1,20 +1,48 @@
-/** Pure helpers for the pick-up day board, bag labels and the "ready" text. */
+/** Pure helpers for the pick-up day board, pick-up times and bag labels. */
 
-export type PickupStage = "label" | "preparing" | "ready" | "collected" | "attention";
+export type PickupStage = "new" | "preparing" | "collected" | "attention";
 
 /** Which step of the counter workflow a paid order is at. */
-export function pickupStage(o: { status: string; labelsPrintedAt: string | null }): PickupStage {
+export function pickupStage(o: { status: string }): PickupStage {
   switch (o.status) {
     case "paid":
+      return "new";
     case "in_production":
-      return o.labelsPrintedAt ? "preparing" : "label";
-    case "ready":
-      return "ready";
+      return "preparing";
     case "completed":
       return "collected";
     default:
       return "attention"; // overbooked or part refunded: the owner decides
   }
+}
+
+/** Paid, not handed over, and no label printed since the order or its bag count last changed. */
+export function needsLabel(o: { status: string; labelsPrintedAt: string | null }): boolean {
+  return !o.labelsPrintedAt && (o.status === "paid" || o.status === "in_production");
+}
+
+/** Orders staff may mark collected. */
+export function canCollect(status: string): boolean {
+  return status === "paid" || status === "in_production";
+}
+
+export interface PickupSlot {
+  from: string; // "10:00"
+  to: string; // "11:00"
+}
+
+/** One-hour pick-up times within a day's hours; the last one is shorter if the hours don't divide evenly. */
+export function pickupSlots(start: string, end: string): PickupSlot[] {
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const slots: PickupSlot[] = [];
+  for (let m = mins(start); m < mins(end); m += 60) slots.push({ from: clock(m), to: clock(Math.min(m + 60, mins(end))) });
+  return slots;
+}
+
+/** Earliest pick-up first, orders without a time last, then by order number. */
+export function byPickupTime(a: { pickupFrom: string | null; orderNo: string }, b: { pickupFrom: string | null; orderNo: string }): number {
+  return (a.pickupFrom ?? "99").localeCompare(b.pickupFrom ?? "99") || a.orderNo.localeCompare(b.orderNo);
 }
 
 /** Split a list into sheets of labels, leaving `skip` used labels blank on the first sheet. */
@@ -24,49 +52,4 @@ export function labelSheets<T>(labels: T[], perSheet: number, skip = 0): (T | nu
   const sheets: (T | null)[][] = [];
   for (let i = 0; i < cells.length; i += perSheet) sheets.push(cells.slice(i, i + perSheet));
   return sheets;
-}
-
-const SMS_MAX = 160; // one message; longer texts are split and charged as two
-
-/**
- * A customer's name, safe for a text: plain letters only. Digits and symbols are
- * dropped so a name can't look like a link or phone number, which Malaysian
- * networks block.
- */
-export function smsName(name: string, max: number): string {
-  const clean = name
-    .normalize("NFKD")
-    .replace(/[^A-Za-z' -]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (clean.length <= max) return clean;
-  const words = clean.split(" ");
-  let out = "";
-  for (const w of words) {
-    const next = out ? `${out} ${w}` : w;
-    if (next.length > max) break;
-    out = next;
-  }
-  return out;
-}
-
-export interface ReadySmsParams {
-  name: string;
-  orderNo: string;
-  /** "today" or a date such as "Fri, 25 Dec" */
-  when: string;
-  pickupHours: string;
-}
-
-/**
- * The "ready to pick up" text. Malaysian rules (MCMC, since September 2024): no links
- * and no phone numbers, or the networks block it. Business texts start with "RM0" and name the brand.
- */
-export function readySmsText(p: ReadySmsParams): string {
-  const build = (greeting: string) =>
-    `RM0 Santara Bakehouse: ${greeting}your order ${p.orderNo} is ready to pick up. ` +
-    `Collect ${p.when === "today" ? "today" : `on ${p.when}`}, ${p.pickupHours}, 17 Jalan Balai Polis KL.`;
-  const room = SMS_MAX - build("Hi , ").length;
-  const name = smsName(p.name, Math.min(room, 24));
-  return build(name ? `Hi ${name}, ` : "Hi, ");
 }

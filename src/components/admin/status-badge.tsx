@@ -5,6 +5,7 @@ const LABELS: Record<string, [string, string]> = {
   paid: ["Paid", "bg-leaf-soft text-leaf"],
   paid_overbooked: ["Paid, overbooked", "bg-danger-soft text-danger"],
   in_production: ["Preparing", "bg-[#f2e2d3] text-primary"],
+  // Only in the history of older orders.
   ready: ["Ready to pick up", "bg-[#dfeaf5] text-[#1f4e79]"],
   completed: ["Collected", "bg-ink/10 text-ink"],
   expired: ["Expired", "bg-ink/5 text-muted"],

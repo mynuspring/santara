@@ -41,8 +41,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
           {(failedMessages ?? 0) > 0 && (
             <li className="rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
-              {failedMessages} customer {failedMessages === 1 ? "message" : "messages"} could not be sent. Texts can be sent again from{" "}
-              <Link href="/admin/collect" className="font-bold underline">Pick-up day</Link>.
+              {failedMessages} customer {failedMessages === 1 ? "message" : "messages"} could not be sent.
             </li>
           )}
         </ul>

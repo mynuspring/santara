@@ -43,32 +43,6 @@ export async function releaseMessage(orderId: string, template: string): Promise
   return data?.id ?? null;
 }
 
-/**
- * Queue a message again because staff asked to resend it, with fresh wording. Returns null
- * while another send is still in progress, so two people can't text a customer twice.
- */
-export async function requeueMessage(orderId: string, message: OutgoingMessage): Promise<string | null> {
-  const now = new Date().toISOString();
-  const { data, error } = await db()
-    .from("notification")
-    .update({
-      status: "queued",
-      channel: message.channel,
-      recipient: message.to,
-      payload: { params: message.params, text: message.text },
-      attempts: 0,
-      error: null,
-      next_attempt_at: now,
-    })
-    .eq("order_id", orderId)
-    .eq("template", message.template)
-    .or(`status.neq.sending,next_attempt_at.lte.${now}`)
-    .select("id")
-    .maybeSingle();
-  if (error) throw new Error(`requeueMessage: ${error.message}`);
-  return data?.id ?? null;
-}
-
 interface NotificationRow {
   id: string;
   channel: Channel;
@@ -119,8 +93,7 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
         .eq("id", id);
       return "sent";
     } catch (err) {
-      // Texts are about today's pick-up, so they are never retried hours later:
-      // they fail at once and staff see it on the pick-up day board.
+      // Texts are never retried by the nightly job, so none arrives at midnight.
       const failed = row.channel === "sms" || attempts >= MAX_ATTEMPTS;
       const next = new Date(Date.now() + BACKOFF_MINUTES[Math.min(attempts - 1, 2)] * 60_000);
       await db()

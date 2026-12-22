@@ -8,7 +8,7 @@ import { hashToken, newViewToken } from "@/lib/tokens";
 import { holdMessage, releaseMessage, sendNotification } from "@/lib/notifications";
 import { orderConfirmed } from "@/lib/messaging/templates";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatClock } from "@/lib/time";
+import { formatBakeDate, formatHours } from "@/lib/time";
 import type { OrderInputParsed } from "@/lib/order-input";
 
 export type CreateOrderResult =
@@ -60,6 +60,7 @@ export async function createOrder(input: OrderInputParsed, opts: { testBy?: stri
   const { data, error } = await db().rpc("create_order", {
     p: {
       bake_day_id: input.bakeDayId,
+      pickup_from: input.pickupFrom,
       phone_e164: input.customer.phone,
       name: input.customer.name,
       email: input.customer.email || null,
@@ -106,18 +107,18 @@ export async function createOrder(input: OrderInputParsed, opts: { testBy?: stri
   const statusUrl = `${env.siteUrl()}${statusPath(res.order_no, viewToken)}`;
 
   // 3. Prepare the WhatsApp confirmation; it is released only when payment is confirmed.
-  const { data: day } = await db()
-    .from("bake_day")
-    .select("date, pickup_start, pickup_end")
-    .eq("id", input.bakeDayId)
-    .single();
+  const { data: placed } = await db()
+    .from("orders")
+    .select("pickup_from, pickup_to, bake_day (date)")
+    .eq("id", res.order_id)
+    .single<{ pickup_from: string; pickup_to: string; bake_day: { date: string } }>();
   await holdMessage(
     res.order_id,
     orderConfirmed(input.customer.phone, {
       name: input.customer.name,
       orderNo: res.order_no,
-      bakeDate: day ? formatBakeDate(day.date) : "",
-      pickupHours: day ? `${formatClock(day.pickup_start)} to ${formatClock(day.pickup_end)}` : "",
+      bakeDate: placed ? formatBakeDate(placed.bake_day.date) : "",
+      pickupHours: placed ? formatHours(placed.pickup_from, placed.pickup_to) : "",
       items: describeItems(q),
       total: formatRM(q.totalCents),
       statusUrl,
