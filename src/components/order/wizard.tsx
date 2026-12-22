@@ -8,16 +8,18 @@ import { useDraft, STEPS, type StepIndex } from "./store";
 import { StepWhen } from "./step-when";
 import { StepCakes } from "./step-cakes";
 import { StepDetails, validateDetails } from "./step-details";
-import { StepReview } from "./step-review";
+import { StepReview, type PlaceTestOrder } from "./step-review";
 import { OrderSummary } from "./order-summary";
 import { cx } from "@/components/ui/styles";
 
 export interface WizardProps {
   products: CatalogProduct[];
   days: BakeDay[];
+  /** Set only on the owner's test page: places the order without paying */
+  placeTestOrder?: PlaceTestOrder;
 }
 
-export function Wizard({ products, days }: WizardProps) {
+export function Wizard({ products, days, placeTestOrder }: WizardProps) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   if (!hydrated) {
@@ -27,10 +29,10 @@ export function Wizard({ products, days }: WizardProps) {
       </div>
     );
   }
-  return <WizardInner products={products} days={days} />;
+  return <WizardInner products={products} days={days} placeTestOrder={placeTestOrder} />;
 }
 
-function WizardInner({ products, days }: WizardProps) {
+function WizardInner({ products, days, placeTestOrder }: WizardProps) {
   const router = useRouter();
   const { step, setStep, bakeDayId, setBakeDay, bag, details } = useDraft();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -130,6 +132,7 @@ function WizardInner({ products, days }: WizardProps) {
             {current === 2 && <StepDetails onNext={() => go(3)} onBack={() => go(1)} />}
             {current === 3 && day && (
               <StepReview
+                placeTestOrder={placeTestOrder}
                 day={day}
                 quote={q}
                 onBack={() => go(2)}

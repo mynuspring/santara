@@ -5,7 +5,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { quote, type Quote } from "@/lib/pricing";
 import { createPaymentRequest } from "@/lib/hitpay";
 import { hashToken, newViewToken } from "@/lib/tokens";
-import { holdMessage } from "@/lib/notifications";
+import { holdMessage, releaseMessage, sendNotification } from "@/lib/notifications";
 import { orderConfirmed } from "@/lib/messaging/templates";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock } from "@/lib/time";
@@ -28,7 +28,11 @@ export function describeItems(q: Pick<Quote, "lines">): string {
     .join("\n");
 }
 
-export async function createOrder(input: OrderInputParsed): Promise<CreateOrderResult> {
+/**
+ * Create an order and open its HitPay payment. With `testBy` (a signed-in owner's staff id) it
+ * creates a test order instead, already paid and without HitPay. Never pass `testBy` from a public route.
+ */
+export async function createOrder(input: OrderInputParsed, opts: { testBy?: string } = {}): Promise<CreateOrderResult> {
   // 1. Re-price every line from the database.
   const catalog = await loadCatalog();
   const q = quote(catalog, input.items);
@@ -68,7 +72,9 @@ export async function createOrder(input: OrderInputParsed): Promise<CreateOrderR
       discount_cents: q.discountCents,
       total_cents: q.totalCents,
       capacity_units: q.capacityUnits,
-      source: "web",
+      source: opts.testBy ? "test" : "web",
+      is_test: !!opts.testBy,
+      staff_id: opts.testBy ?? null,
       items: q.lines.map((l) => ({
         variant_id: l.variantId,
         product_name: l.productName,
@@ -119,6 +125,13 @@ export async function createOrder(input: OrderInputParsed): Promise<CreateOrderR
       statusUrl,
     }),
   );
+
+  // A test order is already paid: do what the payment webhook does next, then show the order page.
+  if (opts.testBy) {
+    const id = await releaseMessage(res.order_id, "order_confirmed");
+    if (id) await sendNotification(id);
+    return { ok: true, orderNo: res.order_no, checkoutUrl: statusUrl, statusUrl };
+  }
 
   // 4. Create the HitPay payment request.
   let checkoutUrl: string;

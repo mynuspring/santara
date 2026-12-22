@@ -35,7 +35,8 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
   const { data: orders, error: e2 } = await db()
     .from("orders")
     .select("bake_day_id, status, capacity_units, total_cents, hold_expires_at")
-    .in("bake_day_id", days.map((d) => d.id));
+    .in("bake_day_id", days.map((d) => d.id))
+    .eq("is_test", false);
   if (e2) throw new Error(e2.message);
 
   const now = Date.now();
@@ -65,6 +66,8 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
 export interface AdminOrderRow {
   id: string;
   orderNo: string;
+  /** Placed by the owner without paying; never counted as a sale */
+  isTest: boolean;
   status: string;
   bakeDate: string;
   customerName: string;
@@ -84,7 +87,7 @@ export interface AdminOrderRow {
 }
 
 const ORDER_SELECT =
-  "id, order_no, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
+  "id, order_no, is_test, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
   "bag_count, labels_printed_at, notification (template, status, error, sent_at), " +
   "customer!inner (name, phone_e164), bake_day!inner (date), " +
   "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty)";
@@ -95,6 +98,7 @@ function mapOrder(o: any): AdminOrderRow {
   return {
     id: o.id,
     orderNo: o.order_no,
+    isTest: o.is_test,
     status: o.status,
     bakeDate: o.bake_day.date,
     customerName: o.customer.name,
@@ -125,6 +129,8 @@ export interface OrderFilter {
   bakeDayId?: string;
   status?: string;
   q?: string;
+  /** true: only test orders; false: only real ones; left out: both */
+  test?: boolean;
   limit?: number;
 }
 
@@ -136,10 +142,12 @@ export async function listOrders(f: OrderFilter): Promise<AdminOrderRow[]> {
   else if (f.status === "to_collect") query = query.in("status", ["paid", "paid_overbooked", "in_production", "ready"]);
   else if (f.status) query = query.eq("status", f.status);
 
+  if (f.test !== undefined) query = query.eq("is_test", f.test);
+
   const q = f.q?.trim();
   if (q) {
     const digits = q.replace(/\D/g, "");
-    if (/^snt/i.test(q) || /^\d{1,5}$/.test(q) || /^\d{4}-\d+$/.test(q)) {
+    if (/^(snt|test-)/i.test(q) || /^\d{1,5}$/.test(q) || /^\d{4}-\d+$/.test(q)) {
       query = query.ilike("order_no", `%${q.replace(/[%_]/g, "")}%`);
     } else if (digits.length >= 6) {
       // match the last digits of the phone, however it was typed
@@ -153,11 +161,18 @@ export async function listOrders(f: OrderFilter): Promise<AdminOrderRow[]> {
   return (data ?? []).map(mapOrder);
 }
 
+/** How many test orders exist, so staff are reminded to clear them. */
+export async function countTestOrders(): Promise<number> {
+  const { count, error } = await db().from("orders").select("id", { count: "exact", head: true }).eq("is_test", true);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function getAdminOrder(orderNo: string) {
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
+      "id, order_no, is_test, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
         "hold_expires_at, collector_name, collector_phone, remarks, bag_count, labels_printed_at, " +
         "customer!inner (id, name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents), " +

@@ -10,6 +10,7 @@ export interface OrderView {
   displayStatus: string;
   customerName: string;
   collectorName: string | null;
+  isTest: boolean;
   remarks: string | null;
   subtotalCents: number;
   discountCents: number;
@@ -32,7 +33,7 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, view_token_hash, status, collector_name, remarks, subtotal_cents, discount_cents, total_cents, hold_expires_at, paid_at, " +
+      "id, order_no, view_token_hash, status, is_test, collector_name, remarks, subtotal_cents, discount_cents, total_cents, hold_expires_at, paid_at, " +
         "customer (name), bake_day (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty, line_total_cents)",
     )
@@ -52,6 +53,7 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
     displayStatus: holdOver ? "expired" : o.status,
     customerName: o.customer?.name ?? "",
     collectorName: o.collector_name,
+    isTest: o.is_test,
     remarks: o.remarks,
     subtotalCents: o.subtotal_cents,
     discountCents: o.discount_cents,

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
+import type { OrderInput } from "@/lib/order-input";
 import type { Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock } from "@/lib/time";
@@ -9,7 +10,23 @@ import { OUTLET } from "@/lib/outlet";
 import { useDraft } from "./store";
 import { btn, card, cx } from "@/components/ui/styles";
 
+interface OrderResponse {
+  checkoutUrl?: string;
+  error?: { code: string; message: string; statusUrl?: string };
+}
+export type PlaceTestOrder = (input: OrderInput) => Promise<OrderResponse>;
+
+async function placeOrder(input: OrderInput): Promise<OrderResponse> {
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return res.json().catch(() => ({}));
+}
+
 interface Props {
+  placeTestOrder?: PlaceTestOrder;
   day: BakeDay;
   quote: Quote;
   onBack: () => void;
@@ -17,7 +34,7 @@ interface Props {
   onPriceChanged: (message: string) => void;
 }
 
-export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Props) {
+export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPriceChanged }: Props) {
   const { bag, details } = useDraft();
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -27,32 +44,27 @@ export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Pr
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bakeDayId: day.id,
-          items: bag.map((b) => ({ variantId: b.variantId, qty: b.qty, cut: b.cut ?? null, optionCode: b.optionCode ?? null })),
-          customer: { name: details.name, phone: details.phone, email: details.email },
-          collector: details.collectorOn ? { name: details.collectorName, phone: details.collectorPhone } : null,
-          remarks: details.remarks,
-          acceptTerms: accepted,
-          clientTotalCents: quote.totalCents,
-        }),
+      const json = await (placeTestOrder ?? placeOrder)({
+        bakeDayId: day.id,
+        items: bag.map((b) => ({ variantId: b.variantId, qty: b.qty, cut: b.cut ?? null, optionCode: b.optionCode ?? null })),
+        customer: { name: details.name, phone: details.phone, email: details.email },
+        collector: details.collectorOn ? { name: details.collectorName, phone: details.collectorPhone } : null,
+        remarks: details.remarks,
+        acceptTerms: true, // the button is disabled until the box is ticked
+        clientTotalCents: quote.totalCents,
       });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok && json.checkoutUrl) {
+      if (json.checkoutUrl) {
         // Keep the draft until payment is confirmed on the order page.
         window.location.assign(json.checkoutUrl);
         return;
       }
-      const code = json?.error?.code as string | undefined;
-      const message = (json?.error?.message as string) ?? "Something went wrong. Please try again.";
+      const code = json.error?.code;
+      const message = json.error?.message ?? "Something went wrong. Please try again.";
       if (code === "DAY_FULL" || code === "DAY_CLOSED" || code === "DAY_NOT_FOUND") {
         onRestart(`${message} Please pick another bake day.`);
       } else if (code === "PRICE_CHANGED") {
         onPriceChanged(message);
-      } else if (code === "PAYMENT_FAILED" && json?.error?.statusUrl) {
+      } else if (code === "PAYMENT_FAILED" && json.error?.statusUrl) {
         window.location.assign(json.error.statusUrl);
         return;
       } else {
@@ -121,10 +133,20 @@ export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Pr
           aria-busy={submitting}
           className={cx(btn.base, btn.primary, "min-h-12 px-8 text-base")}
         >
-          {submitting ? "Opening payment…" : `Pay ${formatRM(quote.totalCents)}`}
+          {placeTestOrder
+            ? submitting
+              ? "Placing test order…"
+              : "Place test order, no payment"
+            : submitting
+              ? "Opening payment…"
+              : `Pay ${formatRM(quote.totalCents)}`}
         </button>
       </div>
-      <p className="mt-3 text-right text-xs text-muted">Secure checkout by HitPay. FPX, cards, DuitNow QR and e-wallets.</p>
+      <p className="mt-3 text-right text-xs text-muted">
+        {placeTestOrder
+          ? `A customer would pay ${formatRM(quote.totalCents)} on HitPay here.`
+          : "Secure checkout by HitPay. FPX, cards, DuitNow QR and e-wallets."}
+      </p>
     </div>
   );
 }

@@ -56,6 +56,15 @@ export default async function OrderStatusPage({
         <StatusPoller key={order.displayStatus} orderNo={order.orderNo} token={t!} status={order.displayStatus} />
       )}
 
+      {order.isTest && (
+        <p className="mb-4 rounded-[var(--radius-input)] border border-dashed border-ink px-4 py-3 text-sm">
+          <strong>Test order.</strong> No payment was taken. This is the page a customer sees after paying.{" "}
+          <Link href={`/admin/orders/${encodeURIComponent(order.orderNo)}`} className="font-bold text-primary underline">
+            Open it in the back office
+          </Link>
+        </p>
+      )}
+
       <div
         className={cx(
           "rounded-[var(--radius-card)] p-6",
