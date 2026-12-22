@@ -183,7 +183,7 @@ export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void
             </span>
           </p>
         ) : (
-          <p className="text-sm text-muted">Choose a highlighted day. We bake Friday to Sunday.</p>
+          <p className="text-sm text-muted">Choose a highlighted day to see the menu. We bake Friday to Sunday.</p>
         )}
       </div>
 
