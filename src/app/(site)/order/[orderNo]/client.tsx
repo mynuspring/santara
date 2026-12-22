@@ -5,29 +5,39 @@ import { useRouter } from "next/navigation";
 import { useDraft } from "@/components/order/store";
 import { btn, cx } from "@/components/ui/styles";
 
-/** Polls the status endpoint after the HitPay redirect until the webhook marks the order paid. */
-export function StatusPoller({ orderNo, token }: { orderNo: string; token: string }) {
+/**
+ * Keeps the page up to date. While waiting for payment it checks every 5 seconds for about
+ * 5 minutes; after that, once a minute while the page is on screen, until the order is collected.
+ */
+export function StatusPoller({ orderNo, token, status }: { orderNo: string; token: string; status: string }) {
   const router = useRouter();
   useEffect(() => {
+    const paying = status === "pending_payment";
     let tries = 0;
-    const id = setInterval(async () => {
+    const check = async () => {
+      if (document.hidden) return;
       tries++;
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(orderNo)}/status?t=${encodeURIComponent(token)}`, {
           cache: "no-store",
         });
         const json = await res.json();
-        if (json.status && json.status !== "pending_payment") {
+        if (json.status && json.status !== status) {
           clearInterval(id);
           router.refresh();
         }
       } catch {
         /* keep trying */
       }
-      if (tries >= 60) clearInterval(id); // stop after ~5 minutes
-    }, 5000);
-    return () => clearInterval(id);
-  }, [orderNo, token, router]);
+      if (paying && tries >= 60) clearInterval(id);
+    };
+    const id = setInterval(check, paying ? 5000 : 60_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [orderNo, token, status, router]);
   return null;
 }
 

@@ -1,9 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
-import { addDays, formatBakeDate, formatClock, todayMY } from "@/lib/time";
-import { orderReady } from "@/lib/messaging/templates";
+import { addDays, todayMY } from "@/lib/time";
 export { productionTotals, type ProductionRow } from "@/lib/production";
-import { holdMessage, releaseMessage, sendNotification } from "@/lib/notifications";
 
 /** Statuses that count as a sale (capacity used, money received). */
 export const PAID_STATUSES = ["paid", "paid_overbooked", "in_production", "ready", "completed", "partially_refunded"] as const;
@@ -77,16 +75,23 @@ export interface AdminOrderRow {
   capacityUnits: number;
   createdAt: string;
   collectedAt: string | null;
+  remarks: string | null;
+  bagCount: number;
+  labelsPrintedAt: string | null;
+  /** The "ready" text, once one has been attempted. */
+  readySms: { status: string; error: string | null; sentAt: string | null } | null;
   items: { productName: string; variantLabel: string; size: string; cut: string | null; optionLabel: string | null; qty: number }[];
 }
 
 const ORDER_SELECT =
-  "id, order_no, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, " +
+  "id, order_no, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
+  "bag_count, labels_printed_at, notification (template, status, error, sent_at), " +
   "customer!inner (name, phone_e164), bake_day!inner (date), " +
   "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty)";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapOrder(o: any): AdminOrderRow {
+  const sms = (o.notification ?? []).find((n: { template: string }) => n.template === "order_ready");
   return {
     id: o.id,
     orderNo: o.order_no,
@@ -100,6 +105,10 @@ function mapOrder(o: any): AdminOrderRow {
     capacityUnits: o.capacity_units,
     createdAt: o.created_at,
     collectedAt: o.collected_at,
+    remarks: o.remarks,
+    bagCount: o.bag_count,
+    labelsPrintedAt: o.labels_printed_at,
+    readySms: sms ? { status: sms.status, error: sms.error, sentAt: sms.sent_at } : null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     items: (o.order_item ?? []).map((i: any) => ({
       productName: i.product_name_snapshot,
@@ -149,7 +158,7 @@ export async function getAdminOrder(orderNo: string) {
     .from("orders")
     .select(
       "id, order_no, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
-        "hold_expires_at, collector_name, collector_phone, remarks, " +
+        "hold_expires_at, collector_name, collector_phone, remarks, bag_count, labels_printed_at, " +
         "customer!inner (name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents), " +
         "payment (provider_ref, amount_cents, method, status, created_at), " +
@@ -160,36 +169,4 @@ export async function getAdminOrder(orderNo: string) {
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data;
-}
-
-/**
- * Queue and send the "ready for collection" WhatsApp for these orders.
- * It goes to the named collector, otherwise to the buyer. Once per order.
- */
-export async function notifyReady(orderIds: string[]): Promise<void> {
-  if (orderIds.length === 0) return;
-  const { data } = await db()
-    .from("orders")
-    .select("id, order_no, collector_name, collector_phone, customer (name, phone_e164), bake_day (date, pickup_start, pickup_end)")
-    .in("id", orderIds);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const o of (data ?? []) as any[]) {
-    const to = o.collector_phone ?? o.customer.phone_e164;
-    const name = o.collector_name ?? o.customer.name;
-    try {
-      await holdMessage(
-        o.id,
-        orderReady(to, {
-          name,
-          orderNo: o.order_no,
-          bakeDate: formatBakeDate(o.bake_day.date),
-          pickupHours: `${formatClock(o.bake_day.pickup_start)} to ${formatClock(o.bake_day.pickup_end)}`,
-        }),
-      );
-      const id = await releaseMessage(o.id, "order_ready");
-      if (id) await sendNotification(id);
-    } catch (err) {
-      console.error(`[notifyReady] ${o.order_no}`, err);
-    }
-  }
 }

@@ -28,7 +28,8 @@ Staff use `/admin`, signing in with a one-time email link.
 | Screen | What it does |
 | --- | --- |
 | `/admin` | Next bake days: cakes sold against capacity, paid and unpaid orders, revenue; alerts for overbooked orders and failed messages |
-| `/admin/collect` | Collection desk: pick the day, search by order number (e.g. `0042`), phone or name, see who is collecting, mark collected (with undo). "Mark all ready" sends each customer or named collector a WhatsApp |
+| `/admin/collect` | Pick-up day: every paid order for one bake day in four steps (to label, preparing, ready to pick up, collected). Search by order number (e.g. `0042`), phone or name |
+| `/admin/bake-days/[id]/labels` | Bag labels, one per collection bag, printed together on A4 sticker sheets (10 per page, 99.1 × 57 mm) or a 100 × 150 mm label printer |
 | `/admin/orders` | All orders with filters by day, status and search; order page with items, customer, collector, payments, messages, history, notes and status changes |
 | `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
 | `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
@@ -45,6 +46,15 @@ Every staff change is written to `order_event` and `audit_log`. Only the owner c
 6. If payment arrives after the hold expired and the day has since filled up, the order becomes `paid_overbooked` for the owner to sort out instead of silently overbooking.
 
 Expired holds stop counting towards capacity on their own; the cron job only tidies their status.
+
+## From order to collection
+
+1. **To label.** Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, cakes and a QR code that opens the order for signed-in staff. Only orders without a label are included, so late orders print on their own.
+2. **Preparing.** "Labels are on the bags" moves those orders on.
+3. **Ready to pick up.** Tick the packed bags and mark them ready. Each customer (the person who ordered) is texted once. Any order whose text did not go out is listed with a "Send text" button and a WhatsApp link.
+4. **Collected.** Scan the label or search the number, then "Mark collected".
+
+The customer's order page shows the same steps. In the database, "preparing" is the `in_production` status and "collected" is `completed`.
 
 ## Setup
 
@@ -67,6 +77,9 @@ See `.env.example`. On Vercel, add them under Project Settings > Environment Var
 | `HITPAY_API_KEY` | HitPay > Developers > API keys |
 | `HITPAY_WEBHOOK_SALT` | Salt of the webhook endpoint (HitPay > Developers > Webhooks) |
 | `MESSAGING_PROVIDER` | `console` until the WhatsApp provider is chosen |
+| `SMS_PROVIDER` | Empty until SMS is set up (staff see that nothing was sent). `twilio` sends, `console` only logs |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET` | Twilio credentials. `TWILIO_AUTH_TOKEN` works instead of the key and secret |
+| `TWILIO_FROM` | Messaging Service SID (`MG...`), number or registered sender name |
 | `CRON_SECRET` | Any long random string; protects `/api/cron/tick` |
 | `NEXT_PUBLIC_OUTLET_PHONE` | Outlet phone in E.164, shown to customers and riders. Optional for now. |
 
@@ -125,9 +138,13 @@ The seeded menu is a **placeholder** (names and prices to be confirmed). Edit `p
 
 Messages go through the `MessageSender` interface in `src/lib/messaging/types.ts`. With `MESSAGING_PROVIDER=console`, messages are only logged. To add a provider (for example Strive or the WhatsApp Cloud API), implement `send()` in a new file under `src/lib/messaging/` and register it in `getSender()`.
 
+### SMS
+
+The "ready to pick up" text goes through `src/lib/messaging/`; to use a provider other than Twilio, add a sender there. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand, so keep to that when editing `readySmsText()` in `src/lib/pickup.ts`. It is kept to 160 characters so it is charged as one message. Failed texts are never retried by the nightly cron job; staff resend them from the board.
+
 ### Cron
 
-`vercel.json` runs `/api/cron/tick` once a day (Vercel Hobby allows daily crons only). It expires lapsed holds and retries failed messages. On Vercel Pro, change the schedule to every 5 minutes (`*/5 * * * *`).
+`vercel.json` runs `/api/cron/tick` once a day (Vercel Hobby allows daily crons only). It expires lapsed holds and retries failed WhatsApp messages. On Vercel Pro, change the schedule to every 5 minutes (`*/5 * * * *`).
 
 ## Checks
 

@@ -4,13 +4,14 @@ import { getAdminOrder } from "@/lib/admin-data";
 import { getStaff } from "@/lib/staff";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock, formatDateTime } from "@/lib/time";
+import { smsEnabled } from "@/lib/ready-sms";
 import { waLink } from "@/lib/phone";
 import { StatusBadge, statusLabel } from "@/components/admin/status-badge";
-import { CancelOrder, NoteForm, StatusButton } from "@/components/admin/order-buttons";
+import { BagCount, CancelOrder, NoteForm, SendSms, StatusButton } from "@/components/admin/order-buttons";
 import { card, cx } from "@/components/ui/styles";
 
 const NEXT: Record<string, ("paid" | "in_production" | "ready" | "completed")[]> = {
-  paid: ["in_production", "ready", "completed"],
+  paid: ["ready", "in_production", "completed"],
   paid_overbooked: ["paid", "ready", "completed"],
   in_production: ["ready", "completed"],
   ready: ["completed", "in_production"],
@@ -26,6 +27,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
   const isOwner = staff?.role === "owner";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const events = [...(o.order_event ?? [])].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at));
+  const readySent = (o.notification ?? []).some((n: { template: string; status: string }) => n.template === "order_ready" && n.status === "sent");
   const cancellable = ["pending_payment", "expired", "paid", "paid_overbooked", "in_production"].includes(o.status);
 
   return (
@@ -81,7 +83,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
                     orderId={o.id}
                     to={to}
                     variant={i === 0 ? "primary" : "secondary"}
-                    label={o.status === "completed" ? "Undo collected" : o.status === "ready" && to === "in_production" ? "Back to baking" : undefined}
+                    label={o.status === "completed" ? "Undo collected" : o.status === "ready" && to === "in_production" ? "Back to preparing" : undefined}
                   />
                 ))}
               {!NEXT[o.status] && <p className="text-sm text-muted">No actions for a {statusLabel(o.status).toLowerCase()} order.</p>}
@@ -125,6 +127,23 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
             <p>
               {formatClock(o.bake_day.pickup_start)} to {formatClock(o.bake_day.pickup_end)}
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+              {["paid", "in_production"].includes(o.status) ? (
+                <BagCount orderId={o.id} bags={o.bag_count} />
+              ) : (
+                <span className="font-bold">
+                  {o.bag_count} {o.bag_count === 1 ? "bag" : "bags"}
+                </span>
+              )}
+              {["paid", "in_production", "ready"].includes(o.status) && (
+                <Link
+                  href={`/admin/bake-days/${o.bake_day.id}/labels?order=${encodeURIComponent(o.order_no)}`}
+                  className="font-bold text-primary underline"
+                >
+                  {o.labels_printed_at ? "Print label again" : "Print label"}
+                </Link>
+              )}
+            </div>
             {o.collected_at && <p className="mt-2">Collected {formatDateTime(o.collected_at)}</p>}
           </section>
 
@@ -185,6 +204,14 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
                 </li>
               ))}
             </ul>
+            {o.status === "ready" &&
+              (smsEnabled() ? (
+                <div className="mt-3">
+                  <SendSms orderIds={[o.id]} label={readySent ? "Send ready text again" : "Send ready text"} />
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-muted">SMS is not set up yet, so this customer has not been texted.</p>
+              ))}
           </section>
         </div>
       </div>

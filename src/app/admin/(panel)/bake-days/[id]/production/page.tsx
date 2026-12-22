@@ -49,6 +49,9 @@ export default async function ProductionPage({
           >
             Box labels
           </Link>
+          <Link href={`/admin/bake-days/${id}/labels`} className="rounded-full border border-line px-3 py-1.5 text-sm font-bold">
+            Bag labels
+          </Link>
           <PrintButton />
         </div>
       </div>

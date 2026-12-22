@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/staff";
-import { notifyReady } from "@/lib/admin-data";
+import { sendReadySms, type ReadySmsResult } from "@/lib/ready-sms";
 
 export interface ActionResult {
   ok: boolean;
@@ -17,7 +17,7 @@ const statusSchema = z.object({
   note: z.string().max(300).optional(),
 });
 
-/** Move one order along: baking, ready (sends the WhatsApp), collected, or cancelled (owner only). */
+/** Move one order along: baking, ready (texts the customer), collected, or cancelled (owner only). */
 export async function setOrderStatus(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = statusSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { ok: false, message: "Invalid request." };
@@ -34,24 +34,75 @@ export async function setOrderStatus(_prev: ActionResult | null, form: FormData)
   const r = data as { ok: boolean; message?: string };
   if (!r.ok) return { ok: false, message: r.message ?? "Couldn't update the order." };
 
-  if (to === "ready") await notifyReady([orderId]);
+  const message =
+    to === "ready"
+      ? `Marked ready. ${smsSummary(await sendReadySms([orderId]))}`
+      : { in_production: "Moved to preparing.", completed: "Marked collected.", cancelled: "Order cancelled.", paid: "Confirmed." }[to];
   revalidatePath("/admin", "layout");
-  return {
-    ok: true,
-    message: { in_production: "Marked as baking.", ready: "Marked ready. Collection message sent.", completed: "Marked collected.", cancelled: "Order cancelled.", paid: "Confirmed." }[to],
-  };
+  return { ok: true, message };
 }
 
-export async function markDayReady(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+function smsSummary(r: ReadySmsResult): string {
+  if (r.off) return "No text was sent, because SMS is not set up yet.";
+  const parts = [];
+  if (r.sent) parts.push(`${r.sent} ${r.sent === 1 ? "customer" : "customers"} texted.`);
+  if (r.failed) parts.push(`${r.failed} ${r.failed === 1 ? "text" : "texts"} failed: see the Ready list.`);
+  return parts.join(" ") || "The customer was already texted.";
+}
+
+const orderIdsSchema = z.array(z.string().uuid()).min(1).max(1000);
+
+/** Mark the ticked orders ready to pick up and text each customer. */
+export async function markOrdersReady(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const staff = await requireStaff();
-  const id = z.string().uuid().safeParse(form.get("bakeDayId"));
-  if (!id.success) return { ok: false, message: "Invalid request." };
-  const { data, error } = await db().rpc("staff_mark_day_ready", { p_bake_day_id: id.data, p_staff_id: staff.id });
+  const ids = orderIdsSchema.safeParse(form.getAll("orderId"));
+  if (!ids.success) return { ok: false, message: "Tick at least one order." };
+  const { data, error } = await db().rpc("staff_mark_orders_ready", { p_order_ids: ids.data, p_staff_id: staff.id });
   if (error) return { ok: false, message: error.message };
-  const ids = (data as string[]) ?? [];
-  await notifyReady(ids);
+  const changed = (data as string[]) ?? [];
+  const sms = await sendReadySms(changed);
   revalidatePath("/admin", "layout");
-  return { ok: true, message: ids.length ? `${ids.length} orders marked ready and messaged.` : "No paid orders left to mark ready." };
+  if (changed.length === 0) return { ok: true, message: "Those orders were already marked ready." };
+  return { ok: true, message: `${changed.length} ${changed.length === 1 ? "order" : "orders"} ready. ${smsSummary(sms)}` };
+}
+
+/** Text customers whose order is ready but who have not had the text, or send one again. */
+export async function resendReadySms(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  await requireStaff();
+  const ids = orderIdsSchema.safeParse(form.getAll("orderId"));
+  if (!ids.success) return { ok: false, message: "Invalid request." };
+  const r = await sendReadySms(ids.data, { again: true });
+  revalidatePath("/admin", "layout");
+  if (!r.off && r.sent + r.failed === 0) return { ok: false, message: "Nothing to send, or a text is already on its way." };
+  return { ok: !r.off && r.failed === 0, message: smsSummary(r) };
+}
+
+/** Staff confirm the labels came out of the printer; new orders move on to preparing. */
+export async function markLabelsPrinted(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff();
+  const ids = orderIdsSchema.safeParse(form.getAll("orderId"));
+  if (!ids.success) return { ok: false, message: "Nothing to update." };
+  const { data, error } = await db().rpc("staff_mark_labels_printed", { p_order_ids: ids.data, p_staff_id: staff.id });
+  if (error) return { ok: false, message: error.message };
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Labels done for ${data} ${data === 1 ? "order" : "orders"}.` };
+}
+
+export async function setBagCount(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff();
+  const parsed = z
+    .object({ orderId: z.string().uuid(), bags: z.coerce.number().int().min(1).max(20) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, message: "Bags must be between 1 and 20." };
+  const { data, error } = await db().rpc("staff_set_bag_count", {
+    p_order_id: parsed.data.orderId,
+    p_bags: parsed.data.bags,
+    p_staff_id: staff.id,
+  });
+  if (error) return { ok: false, message: error.message };
+  const r = data as { ok: boolean; message?: string };
+  revalidatePath("/admin", "layout");
+  return { ok: r.ok, message: r.message ?? "Saved." };
 }
 
 export async function addOrderNote(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {

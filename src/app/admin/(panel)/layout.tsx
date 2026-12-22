@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const staff = await requireStaff();
   return (
-    <div className="flex min-h-screen flex-col bg-[#faf5ec]">
+    <div className="flex min-h-screen flex-col bg-[#faf5ec] print:min-h-0 print:bg-white">
       <header className="border-b border-line bg-surface print:hidden">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/admin" className="font-display text-xl">
@@ -28,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </div>
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6">
+      <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 print:max-w-none print:p-0">
         {children}
       </main>
     </div>

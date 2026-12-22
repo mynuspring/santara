@@ -13,16 +13,23 @@ export const metadata: Metadata = { title: "Your order", robots: { index: false 
 
 const COPY: Record<string, { title: string; body: string; tone: "ok" | "wait" | "bad" }> = {
   pending_payment: { title: "Waiting for payment", body: "We'll confirm as soon as HitPay tells us your payment went through.", tone: "wait" },
-  paid: { title: "Order confirmed", body: "Thank you! Your confirmation is on its way to WhatsApp.", tone: "ok" },
+  paid: { title: "Order confirmed", body: "Thank you! Keep this page open or save the link: it updates as we get your order ready.", tone: "ok" },
   paid_overbooked: { title: "Payment received", body: "Your payment arrived after the day filled up. We'll WhatsApp you shortly to sort it out.", tone: "wait" },
-  in_production: { title: "In the oven", body: "Your cakes are being baked.", tone: "ok" },
-  ready: { title: "Ready for collection", body: "Your cakes are waiting at the counter.", tone: "ok" },
+  in_production: { title: "Being prepared", body: "We're getting your cakes ready. We'll message you when they can be picked up.", tone: "ok" },
+  ready: { title: "Ready to pick up", body: "Your cakes are waiting at the counter. Show your order number to collect.", tone: "ok" },
   completed: { title: "Collected", body: "Enjoy your cakes!", tone: "ok" },
   expired: { title: "Payment not completed", body: "We held your cakes for 20 minutes but didn't receive payment, so the order has lapsed.", tone: "bad" },
   cancelled: { title: "Order cancelled", body: "This order was cancelled.", tone: "bad" },
   refunded: { title: "Refunded", body: "This order has been refunded.", tone: "bad" },
   partially_refunded: { title: "Partly refunded", body: "Part of this order has been refunded.", tone: "ok" },
 };
+
+const STEPS: [string, string][] = [
+  ["paid", "Confirmed"],
+  ["in_production", "Preparing"],
+  ["ready", "Ready"],
+  ["completed", "Collected"],
+];
 
 export default async function OrderStatusPage({
   params,
@@ -39,12 +46,15 @@ export default async function OrderStatusPage({
   if (!order) notFound();
 
   const copy = COPY[order.displayStatus] ?? COPY.pending_payment;
+  const step = STEPS.findIndex(([s]) => s === order.displayStatus);
   const isPaid = ["paid", "in_production", "ready", "completed", "partially_refunded"].includes(order.displayStatus);
 
   return (
     <div className="mx-auto max-w-[760px] px-4 py-10 lg:px-6">
       {isPaid && <ClearDraft />}
-      {order.displayStatus === "pending_payment" && <StatusPoller orderNo={order.orderNo} token={t!} />}
+      {["pending_payment", "paid", "in_production", "ready"].includes(order.displayStatus) && (
+        <StatusPoller key={order.displayStatus} orderNo={order.orderNo} token={t!} status={order.displayStatus} />
+      )}
 
       <div
         className={cx(
@@ -76,6 +86,18 @@ export default async function OrderStatusPage({
           </Link>
         )}
       </div>
+
+      {step >= 0 && (
+        <ol className="mt-6 grid grid-cols-4 gap-2" aria-label="Order progress">
+          {STEPS.map(([, label], i) => (
+            <li key={label} aria-current={i === step ? "step" : undefined} className="text-center text-xs sm:text-sm">
+              <span className={cx("mb-2 block h-1.5 rounded-full", i <= step ? "bg-leaf" : "bg-line")} />
+              <span className={i === step ? "font-bold" : i < step ? "" : "text-muted"}>{label}</span>
+              {i < step && <span className="sr-only"> (done)</span>}
+            </li>
+          ))}
+        </ol>
+      )}
 
       <div className={cx(card, "mt-6 p-6")}>
         <h2 className="text-xl">Pick-up</h2>

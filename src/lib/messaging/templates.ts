@@ -1,4 +1,5 @@
 import { OUTLET } from "@/lib/outlet";
+import { readySmsText, type ReadySmsParams } from "@/lib/pickup";
 import type { OutgoingMessage } from "./types";
 
 export interface OrderConfirmedParams {
@@ -29,29 +30,14 @@ export function orderConfirmed(to: string, p: OrderConfirmedParams): OutgoingMes
   ].join("\n");
   return {
     to,
+    channel: "whatsapp",
     template: "order_confirmed",
     params: { ...p, outletAddress: OUTLET.address },
     text,
   };
 }
 
-export interface OrderReadyParams {
-  name: string; // the person collecting
-  orderNo: string;
-  bakeDate: string;
-  pickupHours: string;
-}
-
-/** Sent when staff mark an order ready, to the named collector or else the buyer. */
-export function orderReady(to: string, p: OrderReadyParams): OutgoingMessage {
-  const text = [
-    `Hi ${p.name}, Santara order ${p.orderNo} is ready for collection.`,
-    ``,
-    `Collect today (${p.bakeDate}), ${p.pickupHours}, at:`,
-    `${OUTLET.address}`,
-    `${OUTLET.mapsUrl}`,
-    ``,
-    `Show order number ${p.orderNo} at the counter.`,
-  ].join("\n");
-  return { to, template: "order_ready", params: { ...p }, text };
+/** The "ready to pick up" text, sent when staff mark an order ready. */
+export function orderReady(to: string, p: ReadySmsParams): OutgoingMessage {
+  return { to, channel: "sms", template: "order_ready", params: { ...p }, text: readySmsText(p) };
 }

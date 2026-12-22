@@ -1,3 +1,5 @@
+export type Channel = "sms" | "whatsapp";
+
 /**
  * Messaging is behind this interface so the WhatsApp provider (Strive, the
  * WhatsApp Cloud API, or another BSP) can be chosen later without touching
@@ -8,6 +10,7 @@ export type TemplateName = "order_confirmed" | "order_ready";
 export interface OutgoingMessage {
   /** E.164 phone number */
   to: string;
+  channel: Channel;
   template: TemplateName;
   /** Values for the template placeholders */
   params: Record<string, string>;
