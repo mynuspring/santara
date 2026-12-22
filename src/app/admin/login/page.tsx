@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/staff";
 import { sendSignInLink } from "./actions";
+import { Logo } from "@/components/logo";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main id="main" className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-16">
-      <p className="font-display text-2xl">Santara</p>
+      <Logo className="h-20 self-start" />
       <div className={cx(card, "mt-6 p-6")}>
         <h1 className="text-2xl">Staff sign in</h1>
         {sent ? (

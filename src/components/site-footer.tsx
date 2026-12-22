@@ -1,13 +1,14 @@
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { OUTLET } from "@/lib/outlet";
 
 export function SiteFooter() {
   return (
     <footer className="overflow-hidden border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 pb-8 pt-16 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 pb-16 pt-16 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
         <div className="lg:col-span-2">
-          <p className="font-display text-2xl">Santara Bakehouse</p>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
+          <Logo className="h-20" />
+          <p className="mt-6 max-w-xs text-sm leading-relaxed text-muted">
             Banana loaves and local bakes, made to order, collected fresh from our Kuala Lumpur kitchen.
           </p>
         </div>
@@ -43,13 +44,6 @@ export function SiteFooter() {
           <p className="mt-5 text-xs leading-relaxed text-muted">Secure payment by HitPay: FPX, cards, DuitNow QR, e-wallets.</p>
         </div>
       </div>
-      {/* Oversized wordmark as a quiet sign-off. */}
-      <p
-        aria-hidden="true"
-        className="mx-auto max-w-[1120px] select-none px-5 font-display text-[24vw] leading-[0.78] tracking-[-0.04em] text-ink/[0.05] lg:px-8 lg:text-[240px]"
-      >
-        Santara
-      </p>
       <div className="border-t border-line">
         <p className="mx-auto max-w-[1120px] px-5 py-5 text-xs text-muted lg:px-8">© {new Date().getFullYear()} Santara Bakehouse</p>
       </div>

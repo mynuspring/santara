@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { btn, cx } from "@/components/ui/styles";
 
 const LINKS = [
@@ -10,10 +11,9 @@ const LINKS = [
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-5 lg:px-8">
-        <Link href="/" className="flex items-baseline gap-2.5" aria-label="Santara Bakehouse home">
-          <span className="font-display text-[22px] tracking-[-0.02em] text-ink">Santara</span>
-          <span className="hidden text-[10px] font-semibold uppercase tracking-[0.28em] text-muted sm:inline">Bakehouse</span>
+      <div className="mx-auto flex h-16 lg:h-20 max-w-[1120px] items-center justify-between px-5 lg:px-8">
+        <Link href="/" className="shrink-0" aria-label="Santara Bakehouse home">
+          <Logo className="h-11 lg:h-14" priority />
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-8 md:flex">

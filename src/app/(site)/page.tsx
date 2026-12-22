@@ -84,7 +84,7 @@ export default async function Home() {
       </section>
 
       {/* ---------- Our story ---------- */}
-      <section id="story" className="scroll-mt-16 bg-ink text-bg" aria-labelledby="story-heading">
+      <section id="story" className="scroll-mt-16 lg:scroll-mt-20 bg-ink text-bg" aria-labelledby="story-heading">
         <div className={cx(wrap, "grid gap-10 py-24 lg:grid-cols-12 lg:gap-16 lg:py-36")}>
           <h2 id="story-heading" className="text-4xl leading-[1.08] lg:col-span-7 lg:text-[60px]">
             Familiar flavours, given the time they deserve.
