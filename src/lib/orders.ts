@@ -65,8 +65,6 @@ export async function createOrder(input: OrderInputParsed, opts: { testBy?: stri
       email: input.customer.email || null,
       marketing_opt_in: input.customer.marketingOptIn ?? false,
       view_token_hash: hashToken(viewToken),
-      collector_name: input.collector?.name ?? null,
-      collector_phone: input.collector?.phone ?? null,
       remarks: input.remarks || null,
       subtotal_cents: q.subtotalCents,
       discount_cents: q.discountCents,

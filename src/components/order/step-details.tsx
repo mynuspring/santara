@@ -13,10 +13,6 @@ export function validateDetails(d: Details): Errors {
   else if (d.name.length > 80) e.name = "Keep your name under 80 characters.";
   if (!toE164(d.phone)) e.phone = "Enter a valid mobile number, e.g. 012-345 6789.";
   if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) e.email = "Enter a valid email.";
-  if (d.collectorOn) {
-    if (!d.collectorName.trim()) e.collectorName = "Enter the collector's name.";
-    if (!toE164(d.collectorPhone)) e.collectorPhone = "Enter a valid mobile number.";
-  }
   if (d.remarks.length > 300) e.remarks = "Keep remarks under 300 characters.";
   return e;
 }
@@ -77,49 +73,6 @@ export function StepDetails({ onNext, onBack }: { onNext: () => void; onBack: ()
           />
         </Field>
       </div>
-
-      <label className="mt-6 flex cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
-          className="mt-1 size-5 accent-[var(--color-primary)]"
-          checked={details.collectorOn}
-          onChange={(e) => setDetails({ collectorOn: e.target.checked })}
-        />
-        <span>
-          <span className="font-bold">Someone else is collecting</span>
-          <span className="block text-sm text-muted">
-            A friend, or a Lalamove or Grab rider. Your order number is all they need at the counter.
-          </span>
-        </span>
-      </label>
-
-      {details.collectorOn && (
-        <div className="mt-4 grid gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:grid-cols-2">
-          <Field id="collectorName" label="Collector's name" error={show("collectorName")}>
-            <input
-              id="collectorName"
-              className={input}
-              maxLength={80}
-              value={details.collectorName}
-              onChange={(e) => setDetails({ collectorName: e.target.value })}
-              aria-invalid={!!show("collectorName")}
-              aria-describedby={show("collectorName") ? "collectorName-error" : undefined}
-            />
-          </Field>
-          <Field id="collectorPhone" label="Collector's phone" error={show("collectorPhone")}>
-            <input
-              id="collectorPhone"
-              className={input}
-              type="tel"
-              inputMode="tel"
-              value={details.collectorPhone}
-              onChange={(e) => setDetails({ collectorPhone: e.target.value })}
-              aria-invalid={!!show("collectorPhone")}
-              aria-describedby={show("collectorPhone") ? "collectorPhone-error" : undefined}
-            />
-          </Field>
-        </div>
-      )}
 
       <div className="mt-6">
         <Field id="remarks" label="Remarks (optional)" error={show("remarks")}>
