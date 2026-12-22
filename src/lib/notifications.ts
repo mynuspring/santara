@@ -72,7 +72,7 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
     if (!row) return "skipped";
     const attempts = row.attempts + 1;
     try {
-      const sender = getSender(row.channel);
+      const sender = getSender(row.channel, row.template);
       if (!sender) throw new Error("SMS is not set up");
       const result = await sender.send({
         to: row.recipient,

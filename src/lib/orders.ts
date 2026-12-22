@@ -9,6 +9,7 @@ import { holdMessage, releaseMessage, sendNotification } from "@/lib/notificatio
 import { orderConfirmed } from "@/lib/messaging/templates";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatHours } from "@/lib/time";
+import { phoneIsVerified, phoneCheckChannel } from "@/lib/phone-verification";
 import type { OrderInputParsed } from "@/lib/order-input";
 
 export type CreateOrderResult =
@@ -29,10 +30,14 @@ export function describeItems(q: Pick<Quote, "lines">): string {
 }
 
 /**
- * Create an order and open its HitPay payment. With `testBy` (a signed-in owner's staff id) it
- * creates a test order instead, already paid and without HitPay. Never pass `testBy` from a public route.
+ * Create an order and open its HitPay payment. `phoneCookie` proves the customer confirmed their
+ * number. With `testBy` (a signed-in owner's staff id) it creates a test order instead, already paid,
+ * without HitPay or the phone check. Never pass `testBy` from a public route.
  */
-export async function createOrder(input: OrderInputParsed, opts: { testBy?: string } = {}): Promise<CreateOrderResult> {
+export async function createOrder(
+  input: OrderInputParsed,
+  opts: { testBy?: string; phoneCookie?: string } = {},
+): Promise<CreateOrderResult> {
   // 1. Re-price every line from the database.
   const catalog = await loadCatalog();
   const q = quote(catalog, input.items);
@@ -55,7 +60,17 @@ export async function createOrder(input: OrderInputParsed, opts: { testBy?: stri
     };
   }
 
-  // 2. Reserve capacity and create the pending order in one transaction.
+  // 2. The customer's number must be confirmed before any cakes are held.
+  if (!opts.testBy && phoneCheckChannel() && !(await phoneIsVerified(input.customer.phone, opts.phoneCookie))) {
+    return {
+      ok: false,
+      status: 403,
+      code: "PHONE_UNVERIFIED",
+      message: "Please confirm your mobile number with the code we send you.",
+    };
+  }
+
+  // 3. Reserve capacity and create the pending order in one transaction.
   const viewToken = newViewToken();
   const { data, error } = await db().rpc("create_order", {
     p: {
@@ -106,7 +121,7 @@ export async function createOrder(input: OrderInputParsed, opts: { testBy?: stri
 
   const statusUrl = `${env.siteUrl()}${statusPath(res.order_no, viewToken)}`;
 
-  // 3. Prepare the WhatsApp confirmation; it is released only when payment is confirmed.
+  // 4. Prepare the WhatsApp confirmation; it is released only when payment is confirmed.
   const { data: placed } = await db()
     .from("orders")
     .select("pickup_from, pickup_to, bake_day (date)")
@@ -132,7 +147,7 @@ export async function createOrder(input: OrderInputParsed, opts: { testBy?: stri
     return { ok: true, orderNo: res.order_no, checkoutUrl: statusUrl, statusUrl };
   }
 
-  // 4. Create the HitPay payment request.
+  // 5. Create the HitPay payment request.
   let checkoutUrl: string;
   try {
     checkoutUrl = await startPayment({

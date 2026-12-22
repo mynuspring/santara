@@ -11,6 +11,11 @@ export type ErrorCode =
   | "NOT_FOUND"
   | "UNAUTHORIZED"
   | "PAYMENT_FAILED"
+  | "PHONE_UNVERIFIED"
+  | "CODE_WRONG"
+  | "CODE_EXPIRED"
+  | "RATE_LIMITED"
+  | "SEND_FAILED"
   | "INTERNAL";
 
 /** One error shape for every endpoint: { error: { code, message, ...extra } } */

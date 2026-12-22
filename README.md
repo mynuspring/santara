@@ -95,10 +95,12 @@ See `.env.example`. On Vercel, add them under Project Settings > Environment Var
 | `HITPAY_MODE` | `sandbox` (default) or `live` |
 | `HITPAY_API_KEY` | HitPay > Developers > API keys |
 | `HITPAY_WEBHOOK_SALT` | Salt of the webhook endpoint (HitPay > Developers > Webhooks) |
-| `MESSAGING_PROVIDER` | `console` until the WhatsApp provider is chosen |
-| `SMS_PROVIDER` | Empty until SMS is needed; no text is sent at the moment. `twilio` sends, `console` only logs |
+| `MESSAGING_PROVIDER` | WhatsApp: `console` only logs, `strive` sends |
+| `STRIVE_FLOW_PHONE_CODE`, `STRIVE_FLOW_ORDER_CONFIRMED` | Secret key of the Strive flow for each message. See [WhatsApp](#whatsapp) |
+| `SMS_PROVIDER` | Empty until SMS is needed. `twilio` sends, `console` only logs |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET` | Twilio credentials. `TWILIO_AUTH_TOKEN` works instead of the key and secret |
 | `TWILIO_FROM` | Messaging Service SID (`MG...`), number or registered sender name |
+| `PHONE_VERIFICATION` | `on` makes customers confirm their mobile number with a code before paying. Empty = off |
 | `CRON_SECRET` | Any long random string; protects `/api/cron/tick` |
 | `NEXT_PUBLIC_OUTLET_PHONE` | Outlet phone in E.164, shown to customers and riders. Optional for now. |
 
@@ -160,11 +162,31 @@ Prices are in sen: RM 38.90 = `3890`. Price changes never alter existing orders,
 
 ### WhatsApp
 
-Messages go through the `MessageSender` interface in `src/lib/messaging/types.ts`. With `MESSAGING_PROVIDER=console`, messages are only logged. To add a provider (for example Strive or the WhatsApp Cloud API), implement `send()` in a new file under `src/lib/messaging/` and register it in `getSender()`.
+`MESSAGING_PROVIDER=strive` sends WhatsApp messages through [Strive](https://strive.asia). WhatsApp only lets a business start a conversation with a template approved by Meta, so each kind of message needs an approved template and one Strive flow (Flowbuilder, trigger "webhook", then a "Send WA API" step). The site starts the flow with the customer's number and these values:
+
+| Message | Variable for the flow's key | Template category | Values for the flow |
+| --- | --- | --- | --- |
+| Checkout code | `STRIVE_FLOW_PHONE_CODE` | Authentication | `{{santara_code}}` |
+| Order confirmed | `STRIVE_FLOW_ORDER_CONFIRMED` | Utility | `{{santara_name}}`, `{{santara_order_no}}`, `{{santara_bake_date}}`, `{{santara_pickup_hours}}`, `{{santara_items}}`, `{{santara_total}}`, `{{santara_status_url}}`, `{{santara_outlet_address}}` |
+
+- Messages switch over one at a time: without its key, a checkout code goes by SMS if that is set up, and an order confirmation is only logged.
+- **Test the checkout code with a real phone before turning on phone confirmation.** Strive's guide does not say whether its "Send WA API" step can fill in the code of an Authentication template (WhatsApp needs it in both the message and the "Copy code" button).
+- Use a separate flow for each message, with only the Santara WhatsApp number selected: Strive sends once per selected number.
+- Strive only confirms that a flow started. "Sent" in the admin panel therefore means handed to Strive; delivery and failures (for example, a number without WhatsApp) show in Strive.
+- To add another provider, implement `send()` in a new file under `src/lib/messaging/` and register it in `index.ts`.
 
 ### SMS
 
-Nothing sends a text at the moment. The channel and a Twilio sender are in `src/lib/messaging/` for when it is needed. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand. Failed texts are never retried by the nightly cron job.
+SMS is only used for checkout codes, when WhatsApp is not set up for them. It goes through `src/lib/messaging/`; to use a provider other than Twilio, add a sender there. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand, so keep to that when editing `codeSmsText()` in `src/lib/phone-code.ts`.
+
+### Phone confirmation at checkout
+
+With `PHONE_VERIFICATION=on`, pressing "Pay" sends a 6-digit code to the customer's number by WhatsApp, or by SMS if WhatsApp is not set up for codes, and `POST /api/orders` refuses the order until the code is entered. The check comes before any cakes are held. A confirmed number is remembered in that browser for 30 days, so regular customers are not asked every time.
+
+- **Turning it on:** apply `20261223000002_phone_verification.sql`, set up WhatsApp or SMS and check a real code arrives, then set the variable and redeploy.
+- **Turning it off** (for example if Strive or the SMS provider has an outage): clear the variable and redeploy. While it is on, an outage stops new customers from ordering.
+- If neither is configured, or on the live site SMS is only `console`, the setting is ignored so that customers are never locked out.
+- Limits: a code lasts 10 minutes and allows 5 tries. One code a minute and 5 an hour per number, 30 an hour per internet address, 300 an hour in total. They are in `start_phone_verification()`. Also limit which countries can be texted in the provider's settings, so nobody can run up the bill with foreign numbers.
 
 ### Cron
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BakeDay } from "@/lib/bake-days";
+import type { Channel } from "@/lib/messaging/types";
 import { pickupSlots } from "@/lib/pickup";
 import { quote, type CatalogProduct } from "@/lib/pricing";
 import { useDraft, STEPS, type StepIndex } from "./store";
@@ -16,11 +17,13 @@ import { cx } from "@/components/ui/styles";
 export interface WizardProps {
   products: CatalogProduct[];
   days: BakeDay[];
+  /** How customers get a code to confirm their number before paying, or null when they need not */
+  phoneCheck?: Channel | null;
   /** Set only on the owner's test page: places the order without paying */
   placeTestOrder?: PlaceTestOrder;
 }
 
-export function Wizard({ products, days, placeTestOrder }: WizardProps) {
+export function Wizard({ products, days, phoneCheck = null, placeTestOrder }: WizardProps) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   if (!hydrated) {
@@ -30,10 +33,10 @@ export function Wizard({ products, days, placeTestOrder }: WizardProps) {
       </div>
     );
   }
-  return <WizardInner products={products} days={days} placeTestOrder={placeTestOrder} />;
+  return <WizardInner products={products} days={days} phoneCheck={phoneCheck} placeTestOrder={placeTestOrder} />;
 }
 
-function WizardInner({ products, days, placeTestOrder }: WizardProps) {
+function WizardInner({ products, days, phoneCheck = null, placeTestOrder }: WizardProps) {
   const router = useRouter();
   const { step, setStep, bakeDayId, setBakeDay, pickupFrom, bag, details } = useDraft();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -131,9 +134,10 @@ function WizardInner({ products, days, placeTestOrder }: WizardProps) {
             {current === 1 && day && (
               <StepCakes products={products} day={day} quote={q} onNext={() => go(2)} onBack={() => go(0)} />
             )}
-            {current === 2 && <StepDetails onNext={() => go(3)} onBack={() => go(1)} />}
+            {current === 2 && <StepDetails phoneCheck={phoneCheck} onNext={() => go(3)} onBack={() => go(1)} />}
             {current === 3 && day && slot && (
               <StepReview
+                phoneCheck={phoneCheck}
                 placeTestOrder={placeTestOrder}
                 day={day}
                 slot={slot}

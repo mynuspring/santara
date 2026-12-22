@@ -1,5 +1,6 @@
 import { OUTLET } from "@/lib/outlet";
-import type { OutgoingMessage } from "./types";
+import { codeSmsText } from "@/lib/phone-code";
+import type { Channel, OutgoingMessage } from "./types";
 
 export interface OrderConfirmedParams {
   name: string;
@@ -34,4 +35,9 @@ export function orderConfirmed(to: string, p: OrderConfirmedParams): OutgoingMes
     params: { ...p, outletAddress: OUTLET.address },
     text,
   };
+}
+
+/** The code that confirms a customer's number at checkout. */
+export function phoneCode(channel: Channel, to: string, code: string): OutgoingMessage {
+  return { to, channel, template: "phone_code", params: { code }, text: codeSmsText(code) };
 }

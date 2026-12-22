@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Channel } from "@/lib/messaging/types";
 import { toE164 } from "@/lib/phone";
 import { useDraft, type Details } from "./store";
 import { btn, cx, input } from "@/components/ui/styles";
@@ -17,7 +18,15 @@ export function validateDetails(d: Details): Errors {
   return e;
 }
 
-export function StepDetails({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+export function StepDetails({
+  phoneCheck,
+  onNext,
+  onBack,
+}: {
+  phoneCheck: Channel | null;
+  onNext: () => void;
+  onBack: () => void;
+}) {
   const { details, setDetails } = useDraft();
   const [touched, setTouched] = useState(false);
   const errors = validateDetails(details);
@@ -46,7 +55,16 @@ export function StepDetails({ onNext, onBack }: { onNext: () => void; onBack: ()
             aria-describedby={show("name") ? "name-error" : undefined}
           />
         </Field>
-        <Field id="phone" label="Mobile number" hint="We contact you here about your order." error={show("phone")}>
+        <Field
+          id="phone"
+          label="Mobile number"
+          hint={
+            phoneCheck
+              ? `We ${phoneCheck === "whatsapp" ? "WhatsApp" : "text"} a code here before you pay, and contact you here about your order.`
+              : "We contact you here about your order."
+          }
+          error={show("phone")}
+        >
           <input
             id="phone"
             className={input}

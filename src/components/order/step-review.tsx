@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
+import type { Channel } from "@/lib/messaging/types";
 import type { OrderInput } from "@/lib/order-input";
 import type { PickupSlot } from "@/lib/pickup";
 import type { Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatHours } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
+import { PhoneCode } from "./phone-code";
 import { useDraft } from "./store";
 import { btn, card, cx } from "@/components/ui/styles";
 
@@ -31,15 +33,17 @@ interface Props {
   day: BakeDay;
   slot: PickupSlot;
   quote: Quote;
+  phoneCheck: Channel | null;
   onBack: () => void;
   onRestart: (message: string) => void;
   onPriceChanged: (message: string) => void;
 }
 
-export function StepReview({ placeTestOrder, day, slot, quote, onBack, onRestart, onPriceChanged }: Props) {
+export function StepReview({ placeTestOrder, day, slot, quote, phoneCheck, onBack, onRestart, onPriceChanged }: Props) {
   const { bag, details } = useDraft();
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmPhone, setConfirmPhone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function pay() {
@@ -66,6 +70,8 @@ export function StepReview({ placeTestOrder, day, slot, quote, onBack, onRestart
         onRestart(`${message} Please pick another bake day.`);
       } else if (code === "SLOT_UNAVAILABLE") {
         onRestart(`${message} Please pick another time.`);
+      } else if (code === "PHONE_UNVERIFIED") {
+        setConfirmPhone(true);
       } else if (code === "PRICE_CHANGED") {
         onPriceChanged(message);
       } else if (code === "PAYMENT_FAILED" && json.error?.statusUrl) {
@@ -122,31 +128,45 @@ export function StepReview({ placeTestOrder, day, slot, quote, onBack, onRestart
         </p>
       )}
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className={cx(btn.base, btn.ghost)}>
-          Back
-        </button>
-        <button
-          type="button"
-          onClick={pay}
-          disabled={!accepted || submitting}
-          aria-busy={submitting}
-          className={cx(btn.base, btn.primary, "min-h-12 px-8 text-base")}
-        >
-          {placeTestOrder
-            ? submitting
-              ? "Placing test order…"
-              : "Place test order, no payment"
-            : submitting
-              ? "Opening payment…"
-              : `Pay ${formatRM(quote.totalCents)}`}
-        </button>
-      </div>
-      <p className="mt-3 text-right text-xs text-muted">
-        {placeTestOrder
-          ? `A customer would pay ${formatRM(quote.totalCents)} on HitPay here.`
-          : "Secure checkout by HitPay. FPX, cards, DuitNow QR and e-wallets."}
-      </p>
+      {confirmPhone ? (
+        <PhoneCode
+          channel={phoneCheck ?? "sms"}
+          phone={details.phone}
+          onChangeNumber={onBack}
+          onVerified={() => {
+            setConfirmPhone(false);
+            void pay();
+          }}
+        />
+      ) : (
+        <>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onClick={onBack} className={cx(btn.base, btn.ghost)}>
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={pay}
+              disabled={!accepted || submitting}
+              aria-busy={submitting}
+              className={cx(btn.base, btn.primary, "min-h-12 px-8 text-base")}
+            >
+              {placeTestOrder
+                ? submitting
+                  ? "Placing test order…"
+                  : "Place test order, no payment"
+                : submitting
+                  ? "Opening payment…"
+                  : `Pay ${formatRM(quote.totalCents)}`}
+            </button>
+          </div>
+          <p className="mt-3 text-right text-xs text-muted">
+            {placeTestOrder
+              ? `A customer would pay ${formatRM(quote.totalCents)} on HitPay here.`
+              : "Secure checkout by HitPay. FPX, cards, DuitNow QR and e-wallets."}
+          </p>
+        </>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { toE164 } from "@/lib/phone";
 import { MAX_LINES, MAX_QTY_PER_LINE } from "@/lib/pricing";
 
-const phone = z
+export const phoneSchema = z
   .string()
   .trim()
   .min(1, "Enter a mobile number.")
@@ -38,7 +38,7 @@ export const orderInputSchema = z
     items: z.array(bagLineSchema).min(1, "Your bag is empty.").max(MAX_LINES),
     customer: z.object({
       name: z.string().trim().min(1, "Enter your name.").max(80).transform(stripTags),
-      phone,
+      phone: phoneSchema,
       email: z.union([z.string().trim().email("Enter a valid email.").max(120), z.literal("")]).optional(),
       marketingOptIn: z.boolean().optional(),
     }),
