@@ -8,7 +8,7 @@ declare
   v_staff uuid;
   v_order orders%rowtype;
   v_real orders%rowtype;
-  v_seq bigint;
+  v_last int;
   p jsonb;
   r jsonb;
   n int;
@@ -30,7 +30,7 @@ begin
   assert v_real.status = 'pending_payment' and not v_real.is_test and v_real.paid_at is null
     and v_real.hold_expires_at is not null and v_real.order_no like 'SNT-%', 'normal order unchanged';
   perform mark_order_paid(v_real.order_no, 'pr_test_' || gen_random_uuid(), 6800, 'MYR', 'fpx', '{}');
-  select last_value into v_seq from order_no_seq;
+  select last_no into v_last from order_no_counter where prefix = 'SNT' order by day desc limit 1;
 
   -- A test order with the same phone is paid at once, with its own number and customer
   r := create_order(p || jsonb_build_object('is_test', true, 'staff_id', v_staff, 'name', 'Zztest Owner'));
@@ -39,7 +39,7 @@ begin
     and v_order.hold_expires_at is null and v_order.order_no like 'TEST-%', 'test order is paid';
   assert v_order.customer_id <> v_real.customer_id, 'separate customer';
   assert (select name from customer where id = v_real.customer_id) = 'Zzreal Buyer', 'real customer not renamed';
-  assert (select last_value from order_no_seq) = v_seq, 'no real order number used';
+  assert (select last_no from order_no_counter where prefix = 'SNT' order by day desc limit 1) = v_last, 'no real order number used';
   assert not exists (select 1 from payment where order_id = v_order.id), 'no payment recorded';
 
   -- Not counted in capacity or customers

@@ -35,7 +35,7 @@ begin
   r := create_order(p);
   assert (r->>'ok')::boolean, 'first order should succeed: ' || r::text;
   v_order_no := r->>'order_no';
-  assert v_order_no ~ '^SNT-\d{4}-\d{4,}$', 'order number format';
+  assert v_order_no ~ '^SNT-\d{6}-\d{4,}$', 'order number format';
 
   -- Second order is refused while the first is held
   r := create_order(p);
