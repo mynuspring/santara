@@ -14,16 +14,20 @@ export default async function ProductionPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; tests?: string }>;
 }) {
   const isOwner = (await requireStaff()).role === "owner";
   const { id } = await params;
-  const { view } = await searchParams;
+  const { view, tests } = await searchParams;
   const { data: day } = await db().from("bake_day").select("id, date, cutoff_at, pickup_start, pickup_end, status").eq("id", id).maybeSingle();
   if (!day) notFound();
 
-  const orders = (await listOrders({ bakeDayId: id, status: "paid_all", limit: 2000 }))
-    .filter((o) => o.status !== "refunded")
+  const paid = await listOrders({ bakeDayId: id, status: "paid_all", limit: 2000 });
+  // Test orders must never be baked, so they are left out unless someone asks to see them.
+  const testCount = paid.filter((o) => o.isTest).length;
+  const withTests = tests === "1" && testCount > 0;
+  const orders = paid
+    .filter((o) => o.status !== "refunded" && (withTests || !o.isTest))
     .sort((a, b) => a.orderNo.localeCompare(b.orderNo));
   const totals = productionTotals(orders);
   const items = totals.reduce((s, t) => s + t.qty, 0);
@@ -65,6 +69,17 @@ export default async function ProductionPage({
         {orders.length} paid orders · {items} items to pack.{" "}
         {cutoffPassed ? "Orders are closed, so this list is final." : `Orders close ${formatDateTime(day.cutoff_at)}; this list can still grow.`}
       </p>
+      {testCount > 0 && (
+        <p className={cx("mt-3 rounded-[var(--radius-input)] px-4 py-3 text-sm", withTests ? "bg-danger-soft text-danger" : "bg-accent-soft print:hidden")}>
+          {withTests ? "Includes test orders. Do not bake from this list. " : `${testCount} test ${testCount === 1 ? "order is" : "orders are"} left out. `}
+          <Link
+            href={`/admin/bake-days/${id}/production?view=${labels ? "labels" : "list"}${withTests ? "" : "&tests=1"}`}
+            className="font-bold underline print:hidden"
+          >
+            {withTests ? "Leave them out" : "Show with test orders"}
+          </Link>
+        </p>
+      )}
 
       {!labels ? (
         <div className={cx(card, "mt-6 overflow-x-auto p-0 print:shadow-none")}>
@@ -108,6 +123,7 @@ export default async function ProductionPage({
                   className="break-inside-avoid rounded-[var(--radius-input)] border-2 border-dashed border-ink/40 bg-surface p-3 text-sm"
                 >
                   <p className="font-display text-xl">{o.orderNo}</p>
+                  {o.isTest && <p className="font-bold uppercase">Test, do not bake</p>}
                   <p className="font-bold">{o.collectorName ?? o.customerName}</p>
                   <p className="mt-1">
                     {i.productName}

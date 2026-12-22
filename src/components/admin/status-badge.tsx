@@ -26,3 +26,12 @@ export function StatusBadge({ status }: { status: string }) {
 export function statusLabel(status: string): string {
   return LABELS[status]?.[0] ?? status;
 }
+
+/** Marks an order placed by the owner without paying. */
+export function TestBadge() {
+  return (
+    <span className="inline-block whitespace-nowrap rounded-full border border-dashed border-ink px-2 py-0.5 text-xs font-bold uppercase tracking-wider">
+      Test
+    </span>
+  );
+}

@@ -6,8 +6,9 @@ import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock, formatDateTime } from "@/lib/time";
 import { smsEnabled } from "@/lib/ready-sms";
 import { waLink } from "@/lib/phone";
-import { StatusBadge, statusLabel } from "@/components/admin/status-badge";
+import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
 import { BagCount, CancelOrder, NoteForm, SendSms, StatusButton } from "@/components/admin/order-buttons";
+import { DeleteTestOrders } from "@/components/admin/delete-test-orders";
 import { card, cx } from "@/components/ui/styles";
 
 const NEXT: Record<string, ("paid" | "in_production" | "ready" | "completed")[]> = {
@@ -37,7 +38,14 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl">{o.order_no}</h1>
         <StatusBadge status={o.status} />
+        {o.is_test && <TestBadge />}
       </div>
+      {o.is_test && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
+          <span>This is a test order. No money was taken, and it is not counted in sales, capacity or customers.</span>
+          {isOwner && <DeleteTestOrders orderId={o.id} />}
+        </div>
+      )}
       {o.status === "paid_overbooked" && (
         <p className="mt-3 rounded-[var(--radius-input)] bg-danger-soft px-4 py-3 text-sm text-danger">
           Paid after the hold expired, when the bake day was already full. Either confirm it anyway (bake one extra) or cancel
@@ -179,7 +187,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
 
           <section className={cx(card, "p-5 text-sm")}>
             <h2 className="text-lg">Payments</h2>
-            {o.payment.length === 0 && <p className="mt-2 text-muted">No payment attempts.</p>}
+            {o.payment.length === 0 && <p className="mt-2 text-muted">{o.is_test ? "Test order: payment skipped." : "No payment attempts."}</p>}
             <ul className="mt-2 space-y-2">
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {o.payment.map((p: any) => (

@@ -31,6 +31,7 @@ Staff use `/admin`, signing in with an email and password. A one-time email link
 | `/admin/collect` | Pick-up day: every paid order for one bake day in four steps (to label, preparing, ready to pick up, collected). Search by order number (e.g. `0042`), phone or name |
 | `/admin/bake-days/[id]/labels` | Bag labels, one per collection bag, printed together on A4 sticker sheets (10 per page, 99.1 × 57 mm) or a 100 × 150 mm label printer |
 | `/admin/orders` | All orders with filters by day, status and search; order page with items, customer, collector, payments, messages, history, notes and status changes |
+| `/admin/test-orders` | Owner only: place an order without paying, to try the whole flow, and delete test orders afterwards |
 | `/admin/customers` | Customers with paid orders, total spent and last purchase; search by name, phone or email. Each customer page shows their full purchase history |
 | `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
 | `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
@@ -63,6 +64,15 @@ Expired holds stop counting towards capacity on their own; the cron job only tid
 4. **Collected.** Scan the label or search the number, then "Mark collected".
 
 The customer's order page shows the same steps. In the database, "preparing" is the `in_production` status and "collected" is `completed`.
+
+## Test orders
+
+The owner can go through the whole flow without paying: `/admin/test-orders` > Place a test order. It uses the customer's order steps and server checks, but the order is created already paid and HitPay is never called. It then moves through Pick-up day like any other order.
+
+- Only a signed-in owner can do this. The public `POST /api/orders` has no option for it.
+- Test orders have `TEST-` numbers and `is_test = true`. They are left out of revenue, capacity, the customer list and the baking list, and bag labels say TEST.
+- Messages go to the phone number typed in, exactly as for a real order.
+- "Delete all test orders" removes them and their test customers. It cannot touch a real order.
 
 ## Setup
 

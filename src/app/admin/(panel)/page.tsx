@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { countTestOrders, listAdminBakeDays } from "@/lib/admin-data";
 import { requireStaff } from "@/lib/staff";
-import { listAdminBakeDays } from "@/lib/admin-data";
 import { db } from "@/lib/supabase/server";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, todayMY } from "@/lib/time";
@@ -14,9 +14,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const today = todayMY();
   const days = (await listAdminBakeDays(today)).slice(0, 8);
 
-  const [{ count: overbooked }, { count: failedMessages }] = await Promise.all([
+  const [{ count: overbooked }, { count: failedMessages }, testOrders] = await Promise.all([
     db().from("orders").select("id", { count: "exact", head: true }).eq("status", "paid_overbooked"),
     db().from("notification").select("id", { count: "exact", head: true }).eq("status", "failed"),
+    countTestOrders(),
   ]);
 
   return (
@@ -46,6 +47,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
         </ul>
       ) : null}
+
+      {testOrders > 0 && (
+        <p className="mt-4 rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
+          {testOrders} test {testOrders === 1 ? "order is" : "orders are"} still here. The figures below leave{" "}
+          {testOrders === 1 ? "it" : "them"} out.{" "}
+          {isOwner && (
+            <Link href="/admin/test-orders" className="font-bold underline">
+              See test orders
+            </Link>
+          )}
+        </p>
+      )}
 
       <h2 className="mt-8 text-xl">Upcoming bake days</h2>
       {days.length === 0 ? (

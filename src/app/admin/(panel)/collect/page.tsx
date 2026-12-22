@@ -6,7 +6,7 @@ import { smsEnabled } from "@/lib/ready-sms";
 import { pickupStage, type PickupStage } from "@/lib/pickup";
 import { waLink } from "@/lib/phone";
 import { formatBakeDate, formatClock, formatDateTime, todayMY } from "@/lib/time";
-import { StatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge, TestBadge } from "@/components/admin/status-badge";
 import { BagCount, BulkReady, SendSms, StatusButton } from "@/components/admin/order-buttons";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
@@ -217,6 +217,7 @@ function OrderRow({ o, smsOn, hours, tick }: { o: AdminOrderRow; smsOn: boolean;
             {o.orderNo}
           </Link>
           <StatusBadge status={o.status} />
+          {o.isTest && <TestBadge />}
         </div>
         <p className="mt-1 text-sm">
           {o.customerName} · {o.customerPhone}

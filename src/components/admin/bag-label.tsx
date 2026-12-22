@@ -26,7 +26,7 @@ export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }
     >
       <div className="flex justify-between gap-[3mm]">
         <div className="min-w-0 flex-1">
-          <p className={large ? "text-[12pt]" : "text-[8pt]"}>Santara · {o.orderNo.slice(0, cut)}</p>
+          <p className={large ? "text-[12pt]" : "text-[8pt]"}>{o.isTest ? <strong>TEST, not a real order</strong> : `Santara · ${o.orderNo.slice(0, cut)}`}</p>
           <p className={cx("font-bold leading-none", large ? "text-[54pt]" : "text-[28pt]")}>{o.orderNo.slice(cut)}</p>
           {/* divs, not p: the global text-wrap on p would undo truncate */}
           <div className={cx("mt-[1mm] font-bold", large ? "line-clamp-2 text-[20pt]" : "truncate text-[12pt]")}>{o.customerName}</div>

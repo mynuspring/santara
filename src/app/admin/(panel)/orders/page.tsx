@@ -3,7 +3,7 @@ import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
-import { StatusBadge, statusLabel } from "@/components/admin/status-badge";
+import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
 import { shortLabel } from "@/lib/pricing";
 import { btn, cx, input } from "@/components/ui/styles";
 
@@ -14,7 +14,7 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<{ day?: string; status?: string; q?: string }>;
 }) {
-  await requireStaff();
+  const isOwner = (await requireStaff()).role === "owner";
   const sp = await searchParams;
   const status = sp.status ?? "paid_all";
   const [days, orders] = await Promise.all([
@@ -24,7 +24,14 @@ export default async function OrdersPage({
 
   return (
     <div>
-      <h1 className="text-3xl">Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl">Orders</h1>
+        {isOwner && (
+          <Link href="/admin/test-orders" className="text-sm font-bold text-primary underline">
+            Test orders
+          </Link>
+        )}
+      </div>
       <form className="mt-4 flex flex-wrap items-end gap-3" role="search">
         <label className="text-xs font-bold">
           Bake day
@@ -98,6 +105,11 @@ export default async function OrdersPage({
                 <td className="px-4 py-3 text-right font-bold">{formatRM(o.totalCents)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={o.status} />
+                  {o.isTest && (
+                    <span className="mt-1 block">
+                      <TestBadge />
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
