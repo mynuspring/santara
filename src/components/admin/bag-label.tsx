@@ -1,5 +1,6 @@
 import { cx } from "@/components/ui/styles";
 import { maskPhone, type LabelItem, type LabelPart } from "@/lib/bag-label";
+import { splitOrderNo } from "@/lib/order-no";
 import { shortLabel } from "@/lib/pricing";
 import type { AdminOrderRow } from "@/lib/admin-data";
 
@@ -30,7 +31,7 @@ export function labelItems(order: AdminOrderRow): LabelItem[] {
  */
 export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }) {
   const { order: o, bag, items, part, parts, qr, pickup } = data;
-  const cut = o.orderNo.lastIndexOf("-") + 1;
+  const { prefix, day, no } = splitOrderNo(o.orderNo);
   return (
     <article
       className={cx(
@@ -41,8 +42,12 @@ export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }
       {part === 1 ? (
         <div className="flex justify-between gap-[3mm]">
           <div className="min-w-0 flex-1">
-            <p className={large ? "text-[12pt]" : "text-[8pt]"}>{o.isTest ? <strong>TEST, not a real order</strong> : `Santara · ${o.orderNo.slice(0, cut)}`}</p>
-            <p className={cx("font-bold leading-none", large ? "text-[54pt]" : items.compact ? "text-[20pt]" : "text-[28pt]")}>{o.orderNo.slice(cut)}</p>
+            <p className={large ? "text-[12pt]" : "text-[8pt]"}>{o.isTest ? <strong>TEST, not a real order</strong> : `Santara · ${prefix}`}</p>
+            {/* The number restarts daily, so the day is printed large enough to read out too. */}
+            <p className={cx("whitespace-nowrap font-bold leading-none", large ? "text-[46pt]" : items.compact ? "text-[20pt]" : "text-[28pt]")}>
+              <span className={large ? "block text-[20pt]" : items.compact ? "text-[13pt]" : "text-[17pt]"}>{day}-</span>
+              {no}
+            </p>
             {/* divs, not p: the global text-wrap on p would undo truncate */}
             <div className={cx("mt-[1mm] font-bold", large ? "line-clamp-2 text-[20pt]" : "truncate text-[12pt]")}>{o.customerName}</div>
             <div className={large ? "line-clamp-2" : "truncate"}>
@@ -54,9 +59,9 @@ export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }
         </div>
       ) : (
         <div className="flex items-baseline justify-between gap-[3mm]">
-          <div className={cx("min-w-0 truncate font-bold", large ? "text-[20pt]" : "text-[12pt]")}>
+          <div className={cx("min-w-0 truncate font-bold", large ? "text-[15pt]" : "text-[12pt]")}>
             {o.isTest && "TEST "}
-            {o.orderNo.slice(cut)} · {o.customerName}
+            {day}-{no} · {o.customerName}
           </div>
           <span className="shrink-0">More items</span>
         </div>

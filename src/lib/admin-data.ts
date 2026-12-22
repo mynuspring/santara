@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
+import { orderNoPattern } from "@/lib/order-no";
 import { addDays, dayRangeMY, todayMY } from "@/lib/time";
 export { productionTotals, type ProductionRow } from "@/lib/production";
 
@@ -157,8 +158,9 @@ export async function listOrders(f: OrderFilter): Promise<AdminOrderRow[]> {
   const q = f.q?.trim();
   if (q) {
     const digits = q.replace(/\D/g, "");
-    if (/^(snt|test-)/i.test(q) || /^\d{1,5}$/.test(q) || /^\d{4}-\d+$/.test(q)) {
-      query = query.ilike("order_no", `%${q.replace(/[%_]/g, "")}%`);
+    const orderNo = orderNoPattern(q);
+    if (orderNo) {
+      query = query.ilike("order_no", orderNo);
     } else if (digits.length >= 6) {
       // match the last digits of the phone, however it was typed
       query = query.like("customer.phone_e164", `%${digits.slice(-8)}`);
