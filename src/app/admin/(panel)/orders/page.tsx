@@ -14,14 +14,17 @@ const STATUSES = ["paid_all", "pending_payment", "paid", "paid_overbooked", "in_
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ day?: string; status?: string; q?: string }>;
+  searchParams: Promise<{ day?: string; status?: string; q?: string; paid_from?: string; paid_to?: string }>;
 }) {
   const isOwner = (await requireStaff()).role === "owner";
   const sp = await searchParams;
   const status = sp.status ?? "paid_all";
+  const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  // Links from Analytics open the orders paid on certain days.
+  const paidBetween = isDate(sp.paid_from) && isDate(sp.paid_to) ? { from: sp.paid_from!, to: sp.paid_to! } : undefined;
   const [days, orders] = await Promise.all([
     listAdminBakeDays(),
-    listOrders({ bakeDayId: sp.day || undefined, status: status === "all" ? undefined : status, q: sp.q }),
+    listOrders({ bakeDayId: sp.day || undefined, status: status === "all" ? undefined : status, q: sp.q, paidBetween }),
   ]);
 
   return (
@@ -64,7 +67,28 @@ export default async function OrdersPage({
         <button type="submit" className={cx(btn.base, btn.primary)}>
           Filter
         </button>
+        {paidBetween && (
+          <>
+            <input type="hidden" name="paid_from" value={paidBetween.from} />
+            <input type="hidden" name="paid_to" value={paidBetween.to} />
+          </>
+        )}
       </form>
+      {paidBetween && (
+        <p className="mt-4 text-sm">
+          Paid on <strong>{formatBakeDate(paidBetween.from, { year: true })}</strong>
+          {paidBetween.to !== paidBetween.from && (
+            <>
+              {" "}
+              to <strong>{formatBakeDate(paidBetween.to, { year: true })}</strong>
+            </>
+          )}
+          .{" "}
+          <Link href="/admin/orders" className="font-bold text-primary underline">
+            Show all orders
+          </Link>
+        </p>
+      )}
 
       <p className="mt-4 text-sm text-muted">
         {orders.length} {orders.length === 1 ? "order" : "orders"}
@@ -113,7 +137,12 @@ export default async function OrdersPage({
                     </span>
                   ))}
                 </td>
-                <td className="px-4 py-3 text-right font-bold">{formatRM(o.totalCents)}</td>
+                <td className="px-4 py-3 text-right font-bold">
+                  {formatRM(o.totalCents)}
+                  {o.refundedCents > 0 && (
+                    <span className="block text-xs font-normal text-muted">{formatRM(o.refundedCents)} refunded</span>
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   <StatusBadge status={o.status} />
                   {o.isTest && (

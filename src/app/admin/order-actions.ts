@@ -87,6 +87,25 @@ export async function setBagCount(_prev: ActionResult | null, form: FormData): P
   return { ok: r.ok, message: r.message ?? "Saved." };
 }
 
+/** Note how much has been refunded in HitPay (owner only). The amount is the total so far. */
+export async function recordRefund(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff(["owner"]);
+  const parsed = z
+    .object({ orderId: z.string().uuid(), amount: z.string().trim().regex(/^\d{1,6}(\.\d{1,2})?$/) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, message: "Enter an amount such as 12.50." };
+  const cents = Math.round(Number(parsed.data.amount) * 100);
+  const { data, error } = await db().rpc("staff_record_refund", {
+    p_order_id: parsed.data.orderId,
+    p_refunded_cents: cents,
+    p_staff_id: staff.id,
+  });
+  if (error) return { ok: false, message: error.message };
+  const r = data as { ok: boolean; message?: string };
+  if (r.ok) revalidatePath("/admin", "layout");
+  return { ok: r.ok, message: r.message ?? "Refund saved." };
+}
+
 export async function addOrderNote(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const staff = await requireStaff();
   const parsed = z.object({ orderId: z.string().uuid(), note: z.string().trim().min(1).max(1000) }).safeParse(Object.fromEntries(form));

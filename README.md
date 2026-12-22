@@ -32,6 +32,7 @@ Staff use `/admin`, signing in with an email and password. A one-time email link
 | `/admin/bake-days/[id]/labels` | Bag labels, one per collection bag, printed together on A4 sticker sheets (10 per page, 99.1 × 57 mm) or a 100 × 150 mm label printer |
 | `/admin/orders` | All orders with filters by day, status and search; order page with items, customer, collector, payments, messages, history, notes and status changes |
 | `/admin/test-orders` | Owner only: place an order without paying, to try the whole flow, and delete test orders afterwards |
+| `/admin/analytics` | Owner only: sales, customers and products for today, yesterday, this week, month to date or chosen dates, against a comparison period |
 | `/admin/customers` | Customers with paid orders, total spent and last purchase; search by name, phone or email. Each customer page shows their full purchase history |
 | `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
 | `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
@@ -43,7 +44,11 @@ There are two roles, defined in `src/lib/roles.ts`:
 - **Owner** (`owner`): everything.
 - **Order processing** (`staff` in the database): dashboard without revenue, pick-up day, orders, baking lists and bag labels.
 
-Every staff change is written to `order_event` and `audit_log`. Only the owner can cancel an order or confirm an overbooked one; refunds are done in the HitPay dashboard for now.
+Every staff change is written to `order_event` and `audit_log`. Only the owner can cancel an order or confirm an overbooked one; refunds are made in the HitPay dashboard, and the owner then records the amount on the order page.
+
+### Analytics
+
+Figures come from the `analytics_*` functions in Postgres, so they are not cut off by the API's 1,000-row limit. They all read the `sale` view: real orders that were paid and kept, dated by when they were paid (Malaysia time), after recorded refunds. Test, cancelled, unpaid and fully refunded orders are left out. Periods and comparisons are worked out in `src/lib/analytics.ts`.
 
 ## How an order works
 

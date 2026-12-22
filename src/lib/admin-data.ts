@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
-import { addDays, todayMY } from "@/lib/time";
+import { addDays, dayRangeMY, todayMY } from "@/lib/time";
 export { productionTotals, type ProductionRow } from "@/lib/production";
 
 /** Statuses that count as a sale (capacity used, money received). */
@@ -34,7 +34,7 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
 
   const { data: orders, error: e2 } = await db()
     .from("orders")
-    .select("bake_day_id, status, capacity_units, total_cents, hold_expires_at")
+    .select("bake_day_id, status, capacity_units, total_cents, refunded_cents, hold_expires_at")
     .in("bake_day_id", days.map((d) => d.id))
     .eq("is_test", false);
   if (e2) throw new Error(e2.message);
@@ -57,7 +57,7 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
       usedUnits: [...paid, ...held].reduce((s, o) => s + o.capacity_units, 0),
       paidOrders: paid.length,
       pendingOrders: held.length,
-      revenueCents: paid.reduce((s, o) => s + o.total_cents, 0),
+      revenueCents: paid.reduce((s, o) => s + o.total_cents - o.refunded_cents, 0),
       note: d.note,
     };
   });
@@ -78,6 +78,7 @@ export interface AdminOrderRow {
   collectorName: string | null;
   collectorPhone: string | null;
   totalCents: number;
+  refundedCents: number;
   capacityUnits: number;
   createdAt: string;
   collectedAt: string | null;
@@ -88,7 +89,7 @@ export interface AdminOrderRow {
 }
 
 const ORDER_SELECT =
-  "id, order_no, is_test, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
+  "id, order_no, is_test, status, total_cents, refunded_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
   "pickup_from, pickup_to, bag_count, labels_printed_at, " +
   "customer!inner (name, phone_e164), bake_day!inner (date), " +
   "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty)";
@@ -108,6 +109,7 @@ function mapOrder(o: any): AdminOrderRow {
     collectorName: o.collector_name,
     collectorPhone: o.collector_phone,
     totalCents: o.total_cents,
+    refundedCents: o.refunded_cents,
     capacityUnits: o.capacity_units,
     createdAt: o.created_at,
     collectedAt: o.collected_at,
@@ -132,6 +134,8 @@ export interface OrderFilter {
   q?: string;
   /** true: only test orders; false: only real ones; left out: both */
   test?: boolean;
+  /** Only sales paid between these two Malaysian days, inclusive */
+  paidBetween?: { from: string; to: string };
   limit?: number;
 }
 
@@ -144,6 +148,11 @@ export async function listOrders(f: OrderFilter): Promise<AdminOrderRow[]> {
   else if (f.status) query = query.eq("status", f.status);
 
   if (f.test !== undefined) query = query.eq("is_test", f.test);
+
+  if (f.paidBetween) {
+    const { from, to } = dayRangeMY(f.paidBetween.from, f.paidBetween.to);
+    query = query.eq("is_test", false).gte("paid_at", from).lt("paid_at", to);
+  }
 
   const q = f.q?.trim();
   if (q) {
@@ -173,7 +182,7 @@ export async function getAdminOrder(orderNo: string) {
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, is_test, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
+      "id, order_no, is_test, status, total_cents, refunded_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
         "hold_expires_at, collector_name, collector_phone, remarks, pickup_from, pickup_to, bag_count, labels_printed_at, " +
         "customer!inner (id, name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents), " +
