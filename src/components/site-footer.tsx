@@ -30,7 +30,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2">
             {[
               ["/order", "Pick your bake day"],
-              ["/#menu", "The menu"],
+              ["/#story", "Our story"],
               ["/pick-up", "Pick-up and riders"],
             ].map(([href, label]) => (
               <li key={href}>

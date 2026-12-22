@@ -2,7 +2,7 @@ import Link from "next/link";
 import { btn, cx } from "@/components/ui/styles";
 
 const LINKS = [
-  { href: "/#menu", label: "Menu" },
+  { href: "/#story", label: "Our story" },
   { href: "/#how", label: "How it works" },
   { href: "/pick-up", label: "Pick-up" },
 ];
