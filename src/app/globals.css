@@ -38,8 +38,24 @@ body {
 
 h1, h2, h3 {
   font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  /* Fraunces' optical sizing: finer, higher-contrast strokes at display sizes. */
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Small spaced capitals used for section labels. */
+.eyebrow {
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--color-muted);
 }
 
 :focus-visible {
@@ -52,4 +68,32 @@ h1, h2, h3 {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* ---- Storefront polish ---- */
+
+/* Announcement ribbon: a slow loop of the facts customers ask about most. */
+@keyframes ribbon {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ribbon-track {
+  animation: ribbon 40s linear infinite;
+}
+.ribbon:hover .ribbon-track,
+.ribbon:focus-within .ribbon-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ribbon-track { animation: none; }
+}
+
+/* Fade-up on first paint, staggered by --d. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
 }

@@ -114,7 +114,7 @@ function WizardInner({ products, days }: WizardProps) {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <section className="lg:col-span-8" aria-labelledby="step-heading">
-          <h2 id="step-heading" ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl focus:outline-none">
+          <h2 id="step-heading" ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl focus:outline-none focus-visible:outline-none">
             {["When would you like to collect?", "Choose your cakes", "Your details", "Review and pay"][current]}
           </h2>
           {notice && (
