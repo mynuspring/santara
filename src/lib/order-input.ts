@@ -5,7 +5,7 @@ import { MAX_LINES, MAX_QTY_PER_LINE } from "@/lib/pricing";
 const phone = z
   .string()
   .trim()
-  .min(1, "Enter a WhatsApp number.")
+  .min(1, "Enter a mobile number.")
   .transform((v, ctx) => {
     const e164 = toE164(v);
     if (!e164) {

@@ -38,7 +38,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
           {(failedMessages ?? 0) > 0 && (
             <li className="rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
-              {failedMessages} WhatsApp {failedMessages === 1 ? "message" : "messages"} failed to send after 3 tries.
+              {failedMessages} customer {failedMessages === 1 ? "message" : "messages"} could not be sent. Texts can be sent again from{" "}
+              <Link href="/admin/collect" className="font-bold underline">Pick-up day</Link>.
             </li>
           )}
         </ul>
@@ -85,7 +86,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     Baking list
                   </Link>
                   <Link href={`/admin/collect?day=${d.id}`} className="underline">
-                    Collection
+                    Pick-up day
                   </Link>
                 </div>
               </li>

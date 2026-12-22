@@ -15,6 +15,16 @@ export const env = {
   /** "sandbox" (default) or "live". */
   hitpayMode: () => (process.env.HITPAY_MODE === "live" ? "live" : "sandbox"),
   cronSecret: () => process.env.CRON_SECRET ?? "",
-  /** "console" (default, logs only) or a real provider once chosen. */
+  /** "" (default: no texts are sent), "console" (logs only) or "twilio". */
+  smsProvider: () => process.env.SMS_PROVIDER ?? "",
+  /** Twilio settings, or null when any is missing. */
+  twilio: () => {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;
+    const username = process.env.TWILIO_API_KEY || accountSid;
+    const password = process.env.TWILIO_API_KEY ? process.env.TWILIO_API_SECRET : process.env.TWILIO_AUTH_TOKEN;
+    const from = process.env.TWILIO_FROM;
+    return accountSid && username && password && from ? { accountSid, username, password, from } : null;
+  },
+  /** WhatsApp: "console" (default, logs only) or a real provider once chosen. */
   messagingProvider: () => process.env.MESSAGING_PROVIDER ?? "console",
 };

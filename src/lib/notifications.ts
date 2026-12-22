@@ -1,9 +1,11 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
-import { getSender, type OutgoingMessage } from "@/lib/messaging";
+import { getSender, type Channel, type OutgoingMessage } from "@/lib/messaging";
 
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MINUTES = [1, 5, 25];
+/** A send that has not finished after this long is treated as stuck and may be resent. */
+const CLAIM_MINUTES = 2;
 
 /**
  * Prepare a message when the order is created. It is not sent until released
@@ -16,7 +18,7 @@ export async function holdMessage(orderId: string, message: OutgoingMessage): Pr
     .upsert(
       {
         order_id: orderId,
-        channel: "whatsapp",
+        channel: message.channel,
         template: message.template,
         recipient: message.to,
         payload: { params: message.params, text: message.text },
@@ -41,8 +43,35 @@ export async function releaseMessage(orderId: string, template: string): Promise
   return data?.id ?? null;
 }
 
+/**
+ * Queue a message again because staff asked to resend it, with fresh wording. Returns null
+ * while another send is still in progress, so two people can't text a customer twice.
+ */
+export async function requeueMessage(orderId: string, message: OutgoingMessage): Promise<string | null> {
+  const now = new Date().toISOString();
+  const { data, error } = await db()
+    .from("notification")
+    .update({
+      status: "queued",
+      channel: message.channel,
+      recipient: message.to,
+      payload: { params: message.params, text: message.text },
+      attempts: 0,
+      error: null,
+      next_attempt_at: now,
+    })
+    .eq("order_id", orderId)
+    .eq("template", message.template)
+    .or(`status.neq.sending,next_attempt_at.lte.${now}`)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(`requeueMessage: ${error.message}`);
+  return data?.id ?? null;
+}
+
 interface NotificationRow {
   id: string;
+  channel: Channel;
   template: OutgoingMessage["template"];
   recipient: string;
   payload: { params: Record<string, string>; text: string };
@@ -53,10 +82,10 @@ interface NotificationRow {
 async function claim(id: string): Promise<NotificationRow | null> {
   const { data, error } = await db()
     .from("notification")
-    .update({ status: "sending" })
+    .update({ status: "sending", next_attempt_at: new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString() })
     .eq("id", id)
     .eq("status", "queued")
-    .select("id, template, recipient, payload, attempts")
+    .select("id, channel, template, recipient, payload, attempts")
     .maybeSingle();
   if (error) throw new Error(`claim: ${error.message}`);
   return (data as NotificationRow | null) ?? null;
@@ -69,8 +98,11 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
     if (!row) return "skipped";
     const attempts = row.attempts + 1;
     try {
-      const result = await getSender().send({
+      const sender = getSender(row.channel);
+      if (!sender) throw new Error("SMS is not set up");
+      const result = await sender.send({
         to: row.recipient,
+        channel: row.channel,
         template: row.template,
         params: row.payload.params,
         text: row.payload.text,
@@ -87,7 +119,9 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
         .eq("id", id);
       return "sent";
     } catch (err) {
-      const failed = attempts >= MAX_ATTEMPTS;
+      // Texts are about today's pick-up, so they are never retried hours later:
+      // they fail at once and staff see it on the pick-up day board.
+      const failed = row.channel === "sms" || attempts >= MAX_ATTEMPTS;
       const next = new Date(Date.now() + BACKOFF_MINUTES[Math.min(attempts - 1, 2)] * 60_000);
       await db()
         .from("notification")
@@ -107,12 +141,13 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
   }
 }
 
-/** Send everything due. Called by the cron route. */
+/** Send every WhatsApp message due. Called by the cron route, which runs at midnight, so never texts. */
 export async function processQueue(limit = 50): Promise<Record<string, number>> {
   const { data, error } = await db()
     .from("notification")
     .select("id")
     .eq("status", "queued")
+    .eq("channel", "whatsapp")
     .lte("next_attempt_at", new Date().toISOString())
     .order("next_attempt_at")
     .limit(limit);
