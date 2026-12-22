@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
 import type { OrderInput } from "@/lib/order-input";
+import type { PickupSlot } from "@/lib/pickup";
 import type { Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatClock } from "@/lib/time";
+import { formatBakeDate, formatHours } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
 import { useDraft } from "./store";
 import { btn, card, cx } from "@/components/ui/styles";
@@ -28,13 +29,14 @@ async function placeOrder(input: OrderInput): Promise<OrderResponse> {
 interface Props {
   placeTestOrder?: PlaceTestOrder;
   day: BakeDay;
+  slot: PickupSlot;
   quote: Quote;
   onBack: () => void;
   onRestart: (message: string) => void;
   onPriceChanged: (message: string) => void;
 }
 
-export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPriceChanged }: Props) {
+export function StepReview({ placeTestOrder, day, slot, quote, onBack, onRestart, onPriceChanged }: Props) {
   const { bag, details } = useDraft();
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -46,6 +48,7 @@ export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPr
     try {
       const json = await (placeTestOrder ?? placeOrder)({
         bakeDayId: day.id,
+        pickupFrom: slot.from,
         items: bag.map((b) => ({ variantId: b.variantId, qty: b.qty, cut: b.cut ?? null, optionCode: b.optionCode ?? null })),
         customer: { name: details.name, phone: details.phone, email: details.email },
         remarks: details.remarks,
@@ -61,6 +64,8 @@ export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPr
       const message = json.error?.message ?? "Something went wrong. Please try again.";
       if (code === "DAY_FULL" || code === "DAY_CLOSED" || code === "DAY_NOT_FOUND") {
         onRestart(`${message} Please pick another bake day.`);
+      } else if (code === "SLOT_UNAVAILABLE") {
+        onRestart(`${message} Please pick another time.`);
       } else if (code === "PRICE_CHANGED") {
         onPriceChanged(message);
       } else if (code === "PAYMENT_FAILED" && json.error?.statusUrl) {
@@ -80,8 +85,7 @@ export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPr
       <div className={cx(card, "p-5")}>
         <h3 className="text-lg">Pick-up</h3>
         <p className="mt-1">
-          <strong>{formatBakeDate(day.date, { year: true })}</strong>, {formatClock(day.pickupStart)} to{" "}
-          {formatClock(day.pickupEnd)}
+          <strong>{formatBakeDate(day.date, { year: true })}</strong>, {formatHours(slot.from, slot.to)}
         </p>
         <address className="mt-1 not-italic text-muted">
           {OUTLET.name}, {OUTLET.address}
@@ -107,7 +111,7 @@ export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPr
           onChange={(e) => setAccepted(e.target.checked)}
         />
         <span className="text-sm">
-          I understand this order is for collection at the outlet on the bake day above, and that changes or
+          I understand this order is for collection at the outlet on the day and time above, and that changes or
           cancellations are handled by contacting Santara with my order number.
         </span>
       </label>

@@ -49,10 +49,7 @@ begin
 
   -- Goes through the same steps to collected
   assert staff_mark_labels_printed(array[v_order.id], v_staff) = 1;
-  select count(*) into n from staff_mark_orders_ready(array[v_order.id], v_staff);
-  assert n = 1, 'marked ready';
-  r := staff_set_order_status(v_order.id, 'completed', v_staff);
-  assert (r->>'ok')::boolean, 'collected';
+  assert staff_mark_orders_collected(array[v_order.id], v_staff) = 1, 'collected';
 
   -- Deleting: never a real order, even when asked by id
   assert staff_delete_test_orders(v_staff, v_real.id) = 0, 'real order refused';

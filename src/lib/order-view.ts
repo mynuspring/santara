@@ -17,6 +17,8 @@ export interface OrderView {
   totalCents: number;
   holdExpiresAt: string | null;
   paidAt: string | null;
+  /** The time the customer chose; null on orders placed before times were offered */
+  pickup: { from: string; to: string } | null;
   bakeDay: { id: string; date: string; pickupStart: string; pickupEnd: string };
   items: {
     productName: string;
@@ -33,7 +35,7 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, view_token_hash, status, is_test, collector_name, remarks, subtotal_cents, discount_cents, total_cents, hold_expires_at, paid_at, " +
+      "id, order_no, view_token_hash, status, is_test, collector_name, remarks, subtotal_cents, discount_cents, total_cents, hold_expires_at, paid_at, pickup_from, pickup_to, " +
         "customer (name), bake_day (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty, line_total_cents)",
     )
@@ -60,6 +62,7 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
     totalCents: o.total_cents,
     holdExpiresAt: o.hold_expires_at,
     paidAt: o.paid_at,
+    pickup: o.pickup_from ? { from: o.pickup_from, to: o.pickup_to } : null,
     bakeDay: {
       id: o.bake_day.id,
       date: o.bake_day.date,

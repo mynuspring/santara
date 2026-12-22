@@ -2,12 +2,14 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatDateTime } from "@/lib/time";
+import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
+import { canCollect } from "@/lib/pickup";
+import { BulkCollect, OrderTick } from "@/components/admin/order-buttons";
 import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
 import { shortLabel } from "@/lib/pricing";
 import { btn, cx, input } from "@/components/ui/styles";
 
-const STATUSES = ["paid_all", "pending_payment", "paid", "paid_overbooked", "in_production", "ready", "completed", "expired", "cancelled"];
+const STATUSES = ["paid_all", "pending_payment", "paid", "paid_overbooked", "in_production", "completed", "expired", "cancelled"];
 
 export default async function OrdersPage({
   searchParams,
@@ -68,12 +70,17 @@ export default async function OrdersPage({
         {orders.length} {orders.length === 1 ? "order" : "orders"}
         {orders.length === 200 && " (showing the latest 200)"}
       </p>
+      <div className="mt-2">
+        <BulkCollect>
       <div className="mt-2 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="bg-bg text-left text-xs uppercase tracking-wider text-muted">
             <tr>
+              <th className="w-12 py-3 pl-4">
+                <span className="sr-only">Tick</span>
+              </th>
               <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Bake day</th>
+              <th className="px-4 py-3">Pick-up</th>
               <th className="px-4 py-3">Customer</th>
               <th className="px-4 py-3">Items</th>
               <th className="px-4 py-3 text-right">Total</th>
@@ -83,13 +90,17 @@ export default async function OrdersPage({
           <tbody className="divide-y divide-line">
             {orders.map((o) => (
               <tr key={o.id} className="align-top hover:bg-bg/60">
+                <td className="py-3 pl-4">{canCollect(o.status) && <OrderTick orderId={o.id} orderNo={o.orderNo} />}</td>
                 <td className="px-4 py-3">
                   <Link href={`/admin/orders/${encodeURIComponent(o.orderNo)}`} className="font-bold text-primary underline">
                     {o.orderNo}
                   </Link>
                   <span className="block text-xs text-muted">{formatDateTime(o.createdAt)}</span>
                 </td>
-                <td className="px-4 py-3">{formatBakeDate(o.bakeDate)}</td>
+                <td className="px-4 py-3">
+                  {formatBakeDate(o.bakeDate)}
+                  {o.pickupFrom && o.pickupTo && <span className="block text-xs text-muted">{formatHours(o.pickupFrom, o.pickupTo)}</span>}
+                </td>
                 <td className="px-4 py-3">
                   {o.customerName}
                   <span className="block text-xs text-muted">{o.customerPhone}</span>
@@ -115,13 +126,15 @@ export default async function OrdersPage({
             ))}
             {orders.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted">
                   No orders match.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+      </div>
+        </BulkCollect>
       </div>
     </div>
   );

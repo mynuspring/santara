@@ -5,8 +5,8 @@ import QRCode from "qrcode";
 import { db } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { listOrders } from "@/lib/admin-data";
-import { labelSheets, pickupStage } from "@/lib/pickup";
-import { formatBakeDate, formatDateTime } from "@/lib/time";
+import { byPickupTime, labelSheets, needsLabel, pickupStage } from "@/lib/pickup";
+import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { BagLabel, type BagLabelData } from "@/components/admin/bag-label";
 import { PrintLabels } from "@/components/admin/order-buttons";
 import { btn, card, cx, input } from "@/components/ui/styles";
@@ -34,20 +34,21 @@ export default async function LabelsPage({
   const large = sp.paper === "roll";
   const all = sp.show === "all";
   const skip = large ? 0 : Math.min(PER_SHEET - 1, Math.max(0, Math.trunc(Number(sp.skip)) || 0));
-  const dayOrders = (await listOrders({ bakeDayId: id, status: "paid_all", limit: 2000 })).sort((a, b) => a.orderNo.localeCompare(b.orderNo));
+  const dayOrders = (await listOrders({ bakeDayId: id, status: "paid_all", limit: 2000 })).sort(byPickupTime);
   const orders = dayOrders.filter((o) => {
     const stage = pickupStage(o);
     if (stage === "attention" || stage === "collected") return false;
     if (sp.order) return o.orderNo === sp.order;
-    return all || stage === "label";
+    return all || needsLabel(o);
   });
   const held = dayOrders.filter((o) => o.status === "paid_overbooked").length;
 
-  const pickup = formatBakeDate(day.date);
   const labels: BagLabelData[] = (
     await Promise.all(
       orders.map(async (order) => {
         const qr = await QRCode.toString(`${env.siteUrl()}/admin/orders/${encodeURIComponent(order.orderNo)}`, { type: "svg", margin: 0 });
+        const time = order.pickupFrom && order.pickupTo ? `, ${formatHours(order.pickupFrom, order.pickupTo)}` : "";
+        const pickup = formatBakeDate(day.date) + time;
         return Array.from({ length: order.bagCount }, (_, n) => ({ order, bag: n + 1, qr, pickup }));
       }),
     )
@@ -108,7 +109,7 @@ export default async function LabelsPage({
             </button>
           </form>
           <p className="text-xs text-muted">
-            In the print window, set margins to none and scale to 100%. A4 sheets are 99.1 × 57 mm stickers (Avery L7173 or the same size).
+            Printing moves new orders to Preparing. Labels come out in pick-up time order. In the print window, set margins to none and scale to 100%. A4 sheets are 99.1 × 57 mm stickers (Avery L7173 or the same size).
           </p>
         </div>
         {labels.length === 0 && (

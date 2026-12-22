@@ -1,5 +1,4 @@
 import { OUTLET } from "@/lib/outlet";
-import { readySmsText, type ReadySmsParams } from "@/lib/pickup";
 import type { OutgoingMessage } from "./types";
 
 export interface OrderConfirmedParams {
@@ -35,9 +34,4 @@ export function orderConfirmed(to: string, p: OrderConfirmedParams): OutgoingMes
     params: { ...p, outletAddress: OUTLET.address },
     text,
   };
-}
-
-/** The "ready to pick up" text, sent when staff mark an order ready. */
-export function orderReady(to: string, p: ReadySmsParams): OutgoingMessage {
-  return { to, channel: "sms", template: "order_ready", params: { ...p }, text: readySmsText(p) };
 }

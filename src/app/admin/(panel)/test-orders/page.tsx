@@ -2,7 +2,7 @@ import Link from "next/link";
 import { countTestOrders, listOrders } from "@/lib/admin-data";
 import { requireStaff } from "@/lib/staff";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatDateTime } from "@/lib/time";
+import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { DeleteTestOrders } from "@/components/admin/delete-test-orders";
 import { btn, card, cx } from "@/components/ui/styles";
@@ -41,7 +41,8 @@ export default async function TestOrdersPage() {
                     <StatusBadge status={o.status} />
                   </div>
                   <p className="mt-1 text-sm">
-                    {o.customerName}, pick-up {formatBakeDate(o.bakeDate)}, {formatRM(o.totalCents)}
+                    {o.customerName}, pick-up {formatBakeDate(o.bakeDate)}
+                    {o.pickupFrom && o.pickupTo && `, ${formatHours(o.pickupFrom, o.pickupTo)}`}, {formatRM(o.totalCents)}
                   </p>
                   <p className="text-xs text-muted">Placed {formatDateTime(o.createdAt)}</p>
                 </div>
