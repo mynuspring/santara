@@ -1,4 +1,4 @@
-/** Pure helpers for the code texted to customers at checkout. */
+/** Pure helpers for the code sent to customers at checkout. */
 
 export const CODE_LENGTH = 6;
 export const CODE_MINUTES = 10;
@@ -19,14 +19,14 @@ export function cleanCode(input: string): string {
 export interface PhoneCheckSettings {
   /** PHONE_VERIFICATION */
   flag: string;
-  /** Name of the SMS sender, or null when none is set up */
+  /** Name of the WhatsApp or SMS sender, or null when none is set up */
   sender: string | null;
   /** The live website, as opposed to a preview or a developer's computer */
   live: boolean;
 }
 
 /**
- * Whether customers must confirm their number. It needs the switch on AND texts that
+ * Whether customers must confirm their number. It needs the switch on AND messages that
  * really go out: otherwise nobody could order.
  */
 export function phoneCheckRequired(s: PhoneCheckSettings): boolean {

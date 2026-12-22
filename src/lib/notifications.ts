@@ -98,8 +98,8 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
     if (!row) return "skipped";
     const attempts = row.attempts + 1;
     try {
-      const sender = getSender(row.channel);
-      if (!sender) throw new Error("SMS is not set up");
+      const sender = getSender(row.channel, row.template);
+      if (!sender) throw new Error("Sending is not set up");
       const result = await sender.send({
         to: row.recipient,
         channel: row.channel,
@@ -119,9 +119,9 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
         .eq("id", id);
       return "sent";
     } catch (err) {
-      // Texts are about today's pick-up, so they are never retried hours later:
+      // "Ready" messages are about today's pick-up, so they are never retried hours later:
       // they fail at once and staff see it on the pick-up day board.
-      const failed = row.channel === "sms" || attempts >= MAX_ATTEMPTS;
+      const failed = row.template === "order_ready" || attempts >= MAX_ATTEMPTS;
       const next = new Date(Date.now() + BACKOFF_MINUTES[Math.min(attempts - 1, 2)] * 60_000);
       await db()
         .from("notification")
@@ -141,13 +141,13 @@ export async function sendNotification(id: string): Promise<"sent" | "retry" | "
   }
 }
 
-/** Send every WhatsApp message due. Called by the cron route, which runs at midnight, so never texts. */
+/** Send every order confirmation due. Called by the cron route at midnight, so never "ready" messages. */
 export async function processQueue(limit = 50): Promise<Record<string, number>> {
   const { data, error } = await db()
     .from("notification")
     .select("id")
     .eq("status", "queued")
-    .eq("channel", "whatsapp")
+    .eq("template", "order_confirmed")
     .lte("next_attempt_at", new Date().toISOString())
     .order("next_attempt_at")
     .limit(limit);

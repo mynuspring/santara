@@ -119,10 +119,10 @@ export function BulkReady({ smsOn, warning, children }: { smsOn: boolean; warnin
           <>
             <span className="text-sm">
               {warning && <strong className="text-danger">{warning} </strong>}
-              Mark {orders} ready{smsOn ? ` and text ${count === 1 ? "the customer" : "each customer"}` : ""}?
+              Mark {orders} ready{smsOn ? ` and message ${count === 1 ? "the customer" : "each customer"}` : ""}?
             </span>
             <button type="submit" disabled={pending} className={cx(btn.base, btn.primary)}>
-              {pending ? "Working…" : smsOn ? "Yes, mark ready and text" : "Yes, mark ready"}
+              {pending ? "Working…" : smsOn ? "Yes, mark ready and message" : "Yes, mark ready"}
             </button>
             <button type="button" disabled={pending} onClick={() => setAsking(false)} className={cx(btn.base, btn.ghost)}>
               Not yet
@@ -149,7 +149,7 @@ function Result({ state }: { state: { ok: boolean; message: string } | null }) {
   );
 }
 
-/** Text one or more customers whose order is ready. */
+/** Message one or more customers whose order is ready. */
 export function SendSms({ orderIds, label, variant = "secondary" }: { orderIds: string[]; label: string; variant?: "primary" | "secondary" }) {
   const [state, action, pending] = useActionState(resendReadySms, null);
   return (

@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Channel } from "@/lib/messaging/types";
 import { CODE_LENGTH, cleanCode } from "@/lib/phone-code";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
 interface Props {
+  channel: Channel;
   phone: string;
   onVerified: () => void;
   onChangeNumber: () => void;
@@ -21,8 +23,8 @@ async function post(url: string, body: unknown) {
 
 const OFFLINE = "We couldn't reach the server. Check your connection and try again.";
 
-/** Texts a code as soon as it appears, then asks for it. */
-export function PhoneCode({ phone, onVerified, onChangeNumber }: Props) {
+/** Sends a code as soon as it appears, then asks for it. */
+export function PhoneCode({ channel, phone, onVerified, onChangeNumber }: Props) {
   const [id, setId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"sending" | "checking" | null>("sending");
@@ -91,6 +93,8 @@ export function PhoneCode({ phone, onVerified, onChangeNumber }: Props) {
     setBusy(null);
   }
 
+  const via = channel === "whatsapp" ? "on WhatsApp" : "by SMS";
+
   return (
     <form
       noValidate
@@ -104,16 +108,16 @@ export function PhoneCode({ phone, onVerified, onChangeNumber }: Props) {
       <p className="mt-1 text-sm text-muted" role="status">
         {id ? (
           <>
-            We texted a {CODE_LENGTH}-digit code{resent ? " again" : ""} to <strong className="text-ink">{phone}</strong>.
+            We sent a {CODE_LENGTH}-digit code {via} to <strong className="whitespace-nowrap text-ink">{phone}</strong>.
             {resent && " Use the newest one."}
           </>
         ) : busy === "sending" ? (
           <>
-            Texting a code to <strong className="text-ink">{phone}</strong>…
+            Sending a code {via} to <strong className="whitespace-nowrap text-ink">{phone}</strong>…
           </>
         ) : (
           <>
-            We need to text a code to <strong className="text-ink">{phone}</strong> before you pay.
+            We need to send a code {via} to <strong className="whitespace-nowrap text-ink">{phone}</strong> before you pay.
           </>
         )}
       </p>
@@ -144,6 +148,12 @@ export function PhoneCode({ phone, onVerified, onChangeNumber }: Props) {
             {busy === "checking" ? "Checking…" : "Confirm and pay"}
           </button>
         </div>
+      )}
+
+      {id && !waiting && !error && (
+        <p className="mt-3 text-sm text-muted">
+          Nothing yet? Check the number{channel === "whatsapp" ? " is right and has WhatsApp" : ""}, or send a new code.
+        </p>
       )}
 
       {error && (

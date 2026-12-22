@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
+import type { Channel } from "@/lib/messaging/types";
 import type { Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock } from "@/lib/time";
@@ -13,12 +14,13 @@ import { btn, card, cx } from "@/components/ui/styles";
 interface Props {
   day: BakeDay;
   quote: Quote;
+  phoneCheck: Channel | null;
   onBack: () => void;
   onRestart: (message: string) => void;
   onPriceChanged: (message: string) => void;
 }
 
-export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Props) {
+export function StepReview({ day, quote, phoneCheck, onBack, onRestart, onPriceChanged }: Props) {
   const { bag, details } = useDraft();
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -116,6 +118,7 @@ export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Pr
 
       {confirmPhone ? (
         <PhoneCode
+          channel={phoneCheck ?? "sms"}
           phone={details.phone}
           onChangeNumber={onBack}
           onVerified={() => {

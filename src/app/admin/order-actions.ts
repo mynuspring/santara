@@ -17,7 +17,7 @@ const statusSchema = z.object({
   note: z.string().max(300).optional(),
 });
 
-/** Move one order along: baking, ready (texts the customer), collected, or cancelled (owner only). */
+/** Move one order along: baking, ready (messages the customer), collected, or cancelled (owner only). */
 export async function setOrderStatus(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const parsed = statusSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { ok: false, message: "Invalid request." };
@@ -43,16 +43,16 @@ export async function setOrderStatus(_prev: ActionResult | null, form: FormData)
 }
 
 function smsSummary(r: ReadySmsResult): string {
-  if (r.off) return "No text was sent, because SMS is not set up yet.";
+  if (r.off) return "No message was sent, because automatic messages are not set up yet.";
   const parts = [];
-  if (r.sent) parts.push(`${r.sent} ${r.sent === 1 ? "customer" : "customers"} texted.`);
-  if (r.failed) parts.push(`${r.failed} ${r.failed === 1 ? "text" : "texts"} failed: see the Ready list.`);
-  return parts.join(" ") || "The customer was already texted.";
+  if (r.sent) parts.push(`${r.sent} ${r.sent === 1 ? "customer" : "customers"} messaged.`);
+  if (r.failed) parts.push(`${r.failed} ${r.failed === 1 ? "message" : "messages"} failed: see the Ready list.`);
+  return parts.join(" ") || "The customer was already messaged.";
 }
 
 const orderIdsSchema = z.array(z.string().uuid()).min(1).max(1000);
 
-/** Mark the ticked orders ready to pick up and text each customer. */
+/** Mark the ticked orders ready to pick up and message each customer. */
 export async function markOrdersReady(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const staff = await requireStaff();
   const ids = orderIdsSchema.safeParse(form.getAll("orderId"));
@@ -66,14 +66,14 @@ export async function markOrdersReady(_prev: ActionResult | null, form: FormData
   return { ok: true, message: `${changed.length} ${changed.length === 1 ? "order" : "orders"} ready. ${smsSummary(sms)}` };
 }
 
-/** Text customers whose order is ready but who have not had the text, or send one again. */
+/** Message customers whose order is ready but who have not been told, or send one again. */
 export async function resendReadySms(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   await requireStaff();
   const ids = orderIdsSchema.safeParse(form.getAll("orderId"));
   if (!ids.success) return { ok: false, message: "Invalid request." };
   const r = await sendReadySms(ids.data, { again: true });
   revalidatePath("/admin", "layout");
-  if (!r.off && r.sent + r.failed === 0) return { ok: false, message: "Nothing to send, or a text is already on its way." };
+  if (!r.off && r.sent + r.failed === 0) return { ok: false, message: "Nothing to send, or a message is already on its way." };
   return { ok: !r.off && r.failed === 0, message: smsSummary(r) };
 }
 

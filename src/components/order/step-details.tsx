@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Channel } from "@/lib/messaging/types";
 import { toE164 } from "@/lib/phone";
 import { useDraft, type Details } from "./store";
 import { btn, cx, input } from "@/components/ui/styles";
@@ -26,7 +27,7 @@ export function StepDetails({
   onNext,
   onBack,
 }: {
-  phoneCheck: boolean;
+  phoneCheck: Channel | null;
   onNext: () => void;
   onBack: () => void;
 }) {
@@ -63,7 +64,7 @@ export function StepDetails({
           label="Mobile number"
           hint={
             phoneCheck
-              ? "We text a code here before you pay, and contact you here when your cakes are ready."
+              ? `We ${phoneCheck === "whatsapp" ? "WhatsApp" : "text"} a code here before you pay, and contact you here when your cakes are ready.`
               : "We contact you here when your cakes are ready to pick up."
           }
           error={show("phone")}

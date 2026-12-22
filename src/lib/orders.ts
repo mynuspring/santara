@@ -9,7 +9,7 @@ import { holdMessage } from "@/lib/notifications";
 import { orderConfirmed } from "@/lib/messaging/templates";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock } from "@/lib/time";
-import { phoneIsVerified, phoneVerificationOn } from "@/lib/phone-verification";
+import { phoneIsVerified, phoneCheckChannel } from "@/lib/phone-verification";
 import type { OrderInputParsed } from "@/lib/order-input";
 
 export type CreateOrderResult =
@@ -53,12 +53,12 @@ export async function createOrder(input: OrderInputParsed, phoneCookie?: string)
   }
 
   // 2. The customer's number must be confirmed before any cakes are held.
-  if (phoneVerificationOn() && !(await phoneIsVerified(input.customer.phone, phoneCookie))) {
+  if (phoneCheckChannel() && !(await phoneIsVerified(input.customer.phone, phoneCookie))) {
     return {
       ok: false,
       status: 403,
       code: "PHONE_UNVERIFIED",
-      message: "Please confirm your mobile number with the code we text you.",
+      message: "Please confirm your mobile number with the code we send you.",
     };
   }
 

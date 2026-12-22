@@ -210,10 +210,10 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
             {o.status === "ready" &&
               (smsEnabled() ? (
                 <div className="mt-3">
-                  <SendSms orderIds={[o.id]} label={readySent ? "Send ready text again" : "Send ready text"} />
+                  <SendSms orderIds={[o.id]} label={readySent ? "Send ready message again" : "Send ready message"} />
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-muted">SMS is not set up yet, so this customer has not been texted.</p>
+                <p className="mt-3 text-xs text-muted">Automatic messages are not set up yet, so this customer has not been told.</p>
               ))}
           </section>
         </div>

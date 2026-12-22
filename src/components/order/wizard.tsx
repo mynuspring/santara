@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BakeDay } from "@/lib/bake-days";
+import type { Channel } from "@/lib/messaging/types";
 import { quote, type CatalogProduct } from "@/lib/pricing";
 import { useDraft, STEPS, type StepIndex } from "./store";
 import { StepWhen } from "./step-when";
@@ -15,8 +16,8 @@ import { cx } from "@/components/ui/styles";
 export interface WizardProps {
   products: CatalogProduct[];
   days: BakeDay[];
-  /** Customers confirm their number with a texted code before paying */
-  phoneCheck: boolean;
+  /** How customers get a code to confirm their number before paying, or null when they need not */
+  phoneCheck: Channel | null;
 }
 
 export function Wizard({ products, days, phoneCheck }: WizardProps) {
@@ -132,6 +133,7 @@ function WizardInner({ products, days, phoneCheck }: WizardProps) {
             {current === 2 && <StepDetails phoneCheck={phoneCheck} onNext={() => go(3)} onBack={() => go(1)} />}
             {current === 3 && day && (
               <StepReview
+                phoneCheck={phoneCheck}
                 day={day}
                 quote={q}
                 onBack={() => go(2)}

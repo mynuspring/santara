@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { BagCount, BulkReady, SendSms, StatusButton } from "@/components/admin/order-buttons";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
-/** Marking hundreds of orders ready also texts each customer, which takes a while. */
+/** Marking hundreds of orders ready also messages each customer, which takes a while. */
 export const maxDuration = 60;
 
 const TABS: { stage: PickupStage; label: string; hint: string; empty: string }[] = [
@@ -129,16 +129,16 @@ export default async function PickupDayPage({
       )}
       {!smsOn && (
         <p className="mt-3 rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
-          SMS is not set up yet, so marking an order ready does not text the customer. Use the WhatsApp button on each ready order
+          Automatic messages are not set up yet, so marking an order ready does not tell the customer. Use the WhatsApp button on each ready order
           until it is.
         </p>
       )}
       {smsOn && untexted.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-input)] bg-danger-soft px-4 py-3 text-sm text-danger">
           <span>
-            {untexted.length} ready {untexted.length === 1 ? "customer has" : "customers have"} not been texted.
+            {untexted.length} ready {untexted.length === 1 ? "customer has" : "customers have"} not been messaged.
           </span>
-          <SendSms orderIds={untexted.map((o) => o.id)} label={`Text ${untexted.length === 1 ? "them" : `all ${untexted.length}`} now`} />
+          <SendSms orderIds={untexted.map((o) => o.id)} label={`Message ${untexted.length === 1 ? "them" : `all ${untexted.length}`} now`} />
         </div>
       )}
 
@@ -245,8 +245,8 @@ function OrderRow({ o, smsOn, hours, tick }: { o: AdminOrderRow; smsOn: boolean;
         {stage === "preparing" && !tick && <StatusButton orderId={o.id} to="ready" variant="primary" />}
         {stage === "ready" && (
           <>
-            {smsOn && o.readySms?.status === "sent" && <SendSms orderIds={[o.id]} label="Text again" />}
-            {smsOn && o.readySms?.status !== "sent" && <SendSms orderIds={[o.id]} label="Send text" />}
+            {smsOn && o.readySms?.status === "sent" && <SendSms orderIds={[o.id]} label="Send again" />}
+            {smsOn && o.readySms?.status !== "sent" && <SendSms orderIds={[o.id]} label="Send message" />}
             {o.readySms?.status !== "sent" && (
               <a href={waLink(o.customerPhone, waText)} target="_blank" rel="noopener noreferrer" className={cx(btn.base, btn.secondary, "px-4 text-sm")}>
                 WhatsApp
@@ -263,11 +263,11 @@ function OrderRow({ o, smsOn, hours, tick }: { o: AdminOrderRow; smsOn: boolean;
 
 function SmsState({ o, smsOn }: { o: AdminOrderRow; smsOn: boolean }) {
   const s = o.readySms;
-  if (s?.status === "sent") return <p className="text-xs text-leaf">Texted {s.sentAt && formatDateTime(s.sentAt)}</p>;
-  if (!smsOn) return <p className="text-xs text-muted">Not texted</p>;
+  if (s?.status === "sent") return <p className="text-xs text-leaf">Message sent {s.sentAt && formatDateTime(s.sentAt)}</p>;
+  if (!smsOn) return <p className="text-xs text-muted">Not messaged</p>;
   return (
     <p className="text-xs font-bold text-danger">
-      Not texted{s?.status === "failed" && s.error ? `: ${s.error}` : ""}
+      Not messaged{s?.status === "failed" && s.error ? `: ${s.error}` : ""}
     </p>
   );
 }

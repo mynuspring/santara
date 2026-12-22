@@ -14,7 +14,7 @@ export type ErrorCode =
   | "CODE_WRONG"
   | "CODE_EXPIRED"
   | "RATE_LIMITED"
-  | "SMS_FAILED"
+  | "SEND_FAILED"
   | "INTERNAL";
 
 /** One error shape for every endpoint: { error: { code, message, ...extra } } */

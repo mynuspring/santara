@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { db } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
-import { getSender } from "@/lib/messaging";
+import { customerChannel, getSender, type Channel } from "@/lib/messaging";
 import { phoneCode } from "@/lib/messaging/templates";
 import { CODE_LENGTH, phoneCheckRequired } from "@/lib/phone-code";
 import { hashToken, newViewToken, tokenMatches } from "@/lib/tokens";
@@ -11,15 +11,17 @@ import { hashToken, newViewToken, tokenMatches } from "@/lib/tokens";
 export const PHONE_COOKIE = "santara_phone";
 export const PHONE_COOKIE_DAYS = 30;
 
-export function phoneVerificationOn(): boolean {
-  if (env.phoneVerification() !== "on") return false;
+/** How codes are sent when customers must confirm their number, or null when they need not. */
+export function phoneCheckChannel(): Channel | null {
+  if (env.phoneVerification() !== "on") return null;
+  const channel = customerChannel("phone_code");
   const on = phoneCheckRequired({
     flag: env.phoneVerification(),
-    sender: getSender("sms")?.name ?? null,
+    sender: (channel && getSender(channel, "phone_code")?.name) ?? null,
     live: env.isLiveSite(),
   });
-  if (!on) console.error("[phone-verification] switched on, but SMS is not set up, so orders are accepted without it");
-  return on;
+  if (!on) console.error("[phone-verification] switched on, but neither WhatsApp nor SMS is set up, so orders are accepted without it");
+  return on ? channel : null;
 }
 
 const hashCode = (id: string, code: string) => createHash("sha256").update(`${id}:${code}`).digest("hex");
@@ -27,11 +29,12 @@ const hashCode = (id: string, code: string) => createHash("sha256").update(`${id
 export type SendCodeResult =
   | { ok: true; id: string; resendSeconds: number }
   | { ok: false; reason: "limited"; retrySeconds: number }
-  | { ok: false; reason: "sms_failed" };
+  | { ok: false; reason: "send_failed" };
 
 export async function sendPhoneCode(phone: string, ip: string): Promise<SendCodeResult> {
-  const sender = getSender("sms");
-  if (!sender) return { ok: false, reason: "sms_failed" };
+  const channel = phoneCheckChannel();
+  const sender = channel && getSender(channel, "phone_code");
+  if (!sender) return { ok: false, reason: "send_failed" };
 
   const id = randomUUID();
   const code = String(randomInt(10 ** CODE_LENGTH)).padStart(CODE_LENGTH, "0");
@@ -50,12 +53,12 @@ export async function sendPhoneCode(phone: string, ip: string): Promise<SendCode
   if (!res.reused) {
     try {
       // Sent directly rather than through the notification table, which would keep the code readable.
-      await sender.send(phoneCode(phone, code));
+      await sender.send(phoneCode(channel, phone, code));
     } catch (err) {
-      console.error("[phone-verification] text failed", err);
+      console.error("[phone-verification] code not sent", err);
       // Nothing arrived, so let the customer try again without waiting.
       await db().from("phone_verification").delete().eq("id", id);
-      return { ok: false, reason: "sms_failed" };
+      return { ok: false, reason: "send_failed" };
     }
   }
   return { ok: true, id: res.id, resendSeconds: res.resend_seconds };

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { phoneSchema } from "@/lib/order-input";
 import { CODE_LENGTH, cleanCode } from "@/lib/phone-code";
-import { PHONE_COOKIE, PHONE_COOKIE_DAYS, checkPhoneCode, phoneVerificationOn } from "@/lib/phone-verification";
+import { PHONE_COOKIE, PHONE_COOKIE_DAYS, checkPhoneCode, phoneCheckChannel } from "@/lib/phone-verification";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ const schema = z.object({
 
 /** Checks the code and remembers the confirmed number in this browser. */
 export async function POST(req: Request) {
-  if (!phoneVerificationOn()) return apiError(404, "NOT_FOUND", "Phone confirmation is not in use.");
+  if (!phoneCheckChannel()) return apiError(404, "NOT_FOUND", "Phone confirmation is not in use.");
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return apiError(400, "VALIDATION", parsed.error.issues[0]?.message ?? "Invalid request");
   try {

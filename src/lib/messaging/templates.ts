@@ -1,7 +1,7 @@
 import { OUTLET } from "@/lib/outlet";
 import { codeSmsText } from "@/lib/phone-code";
 import { readySmsText, type ReadySmsParams } from "@/lib/pickup";
-import type { OutgoingMessage } from "./types";
+import type { Channel, OutgoingMessage } from "./types";
 
 export interface OrderConfirmedParams {
   name: string;
@@ -38,12 +38,12 @@ export function orderConfirmed(to: string, p: OrderConfirmedParams): OutgoingMes
   };
 }
 
-/** The "ready to pick up" text, sent when staff mark an order ready. */
-export function orderReady(to: string, p: ReadySmsParams): OutgoingMessage {
-  return { to, channel: "sms", template: "order_ready", params: { ...p }, text: readySmsText(p) };
+/** The "ready to pick up" message, sent when staff mark an order ready. */
+export function orderReady(channel: Channel, to: string, p: ReadySmsParams): OutgoingMessage {
+  return { to, channel, template: "order_ready", params: { ...p }, text: readySmsText(p) };
 }
 
 /** The code that confirms a customer's number at checkout. */
-export function phoneCode(to: string, code: string): OutgoingMessage {
-  return { to, channel: "sms", template: "phone_code", params: { code }, text: codeSmsText(code) };
+export function phoneCode(channel: Channel, to: string, code: string): OutgoingMessage {
+  return { to, channel, template: "phone_code", params: { code }, text: codeSmsText(code) };
 }

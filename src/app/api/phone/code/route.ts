@@ -2,15 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { phoneSchema } from "@/lib/order-input";
-import { phoneVerificationOn, sendPhoneCode } from "@/lib/phone-verification";
+import { phoneCheckChannel, sendPhoneCode } from "@/lib/phone-verification";
 
 export const dynamic = "force-dynamic";
 
 const schema = z.object({ phone: phoneSchema });
 
-/** Texts a code to the customer's phone. */
+/** Sends a code to the customer's phone. */
 export async function POST(req: Request) {
-  if (!phoneVerificationOn()) return apiError(404, "NOT_FOUND", "Phone confirmation is not in use.");
+  if (!phoneCheckChannel()) return apiError(404, "NOT_FOUND", "Phone confirmation is not in use.");
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return apiError(400, "VALIDATION", parsed.error.issues[0]?.message ?? "Invalid request");
   // Vercel sets this header itself, so visitors cannot fake it.
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
         retrySeconds: res.retrySeconds,
       });
     }
-    return apiError(502, "SMS_FAILED", "We couldn't text that number. Check it is a working mobile number, then try again.");
+    return apiError(502, "SEND_FAILED", "We couldn't send a code to that number. Check the number, then try again.");
   } catch (err) {
     console.error("[api/phone/code]", err);
     return apiError(500, "INTERNAL", "Something went wrong. Please try again.");
