@@ -1,0 +1,159 @@
+/**
+ * Pure pricing. Used by the server (source of truth) and by the client
+ * (to show a live summary). Money is integer sen.
+ */
+
+export type Size = "full" | "half" | "bundle";
+
+export interface CatalogOption {
+  code: string;
+  label: string;
+  description: string;
+  priceDeltaCents: number;
+}
+
+export interface CatalogVariant {
+  id: string;
+  size: Size;
+  label: string;
+  priceCents: number;
+  capacityUnits: number;
+  cutOptions: string[];
+}
+
+export interface CatalogProduct {
+  id: string;
+  slug: string;
+  name: string;
+  shortDesc: string;
+  description: string;
+  ingredients: string;
+  allergens: string[];
+  imageUrl: string | null;
+  variants: CatalogVariant[];
+  options: CatalogOption[];
+}
+
+export interface BagLine {
+  variantId: string;
+  qty: number;
+  cut?: string | null;
+  optionCode?: string | null;
+}
+
+export interface PricedLine {
+  variantId: string;
+  productName: string;
+  variantLabel: string;
+  size: Size;
+  cut: string | null;
+  optionCode: string | null;
+  optionLabel: string | null;
+  qty: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  capacityUnits: number;
+}
+
+export interface QuoteIssue {
+  index: number;
+  code: "UNKNOWN_ITEM" | "BAD_QTY" | "CUT_REQUIRED" | "BAD_CUT" | "OPTION_REQUIRED" | "BAD_OPTION";
+  message: string;
+}
+
+export interface Quote {
+  lines: PricedLine[];
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  capacityUnits: number;
+  cakeCount: number;
+  issues: QuoteIssue[];
+}
+
+export const MAX_QTY_PER_LINE = 50;
+export const MAX_LINES = 20;
+
+export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
+  const lines: PricedLine[] = [];
+  const issues: QuoteIssue[] = [];
+
+  const byVariant = new Map<string, { product: CatalogProduct; variant: CatalogVariant }>();
+  for (const product of catalog) {
+    for (const variant of product.variants) byVariant.set(variant.id, { product, variant });
+  }
+
+  bag.slice(0, MAX_LINES).forEach((line, index) => {
+    const hit = byVariant.get(line.variantId);
+    if (!hit) {
+      issues.push({ index, code: "UNKNOWN_ITEM", message: "This cake is no longer available." });
+      return;
+    }
+    const { product, variant } = hit;
+    if (!Number.isInteger(line.qty) || line.qty < 1 || line.qty > MAX_QTY_PER_LINE) {
+      issues.push({ index, code: "BAD_QTY", message: `Choose between 1 and ${MAX_QTY_PER_LINE}.` });
+      return;
+    }
+
+    let cut: string | null = null;
+    if (variant.cutOptions.length > 0) {
+      if (!line.cut) {
+        issues.push({ index, code: "CUT_REQUIRED", message: "Choose how to cut it." });
+        return;
+      }
+      if (!variant.cutOptions.includes(line.cut)) {
+        issues.push({ index, code: "BAD_CUT", message: "That cut isn't offered for this size." });
+        return;
+      }
+      cut = line.cut;
+    }
+
+    let option: CatalogOption | null = null;
+    if (product.options.length > 0) {
+      if (!line.optionCode) {
+        issues.push({ index, code: "OPTION_REQUIRED", message: "Choose a chocolate." });
+        return;
+      }
+      option = product.options.find((o) => o.code === line.optionCode) ?? null;
+      if (!option) {
+        issues.push({ index, code: "BAD_OPTION", message: "That option isn't offered for this cake." });
+        return;
+      }
+    }
+
+    const unit = variant.priceCents + (option?.priceDeltaCents ?? 0);
+    lines.push({
+      variantId: variant.id,
+      productName: product.name,
+      variantLabel: variant.label,
+      size: variant.size,
+      cut,
+      optionCode: option?.code ?? null,
+      optionLabel: option?.label ?? null,
+      qty: line.qty,
+      unitPriceCents: unit,
+      lineTotalCents: unit * line.qty,
+      capacityUnits: variant.capacityUnits * line.qty,
+    });
+  });
+
+  const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
+  const capacityUnits = lines.reduce((s, l) => s + l.capacityUnits, 0);
+  const cakeCount = lines.reduce((s, l) => s + l.qty, 0);
+  const discountCents = 0;
+
+  return {
+    lines,
+    subtotalCents,
+    discountCents,
+    totalCents: subtotalCents - discountCents,
+    capacityUnits,
+    cakeCount,
+    issues,
+  };
+}
+
+/** Units are halves of a full cake: 1,000 units = 500 full cakes. */
+export function unitsToFullCakes(units: number): number {
+  return Math.floor(units / 2);
+}

@@ -1,0 +1,115 @@
+# Santara Bakehouse
+
+Ordering website for Santara Bakehouse banana cakes. Customers pick a bake day, build a bag of cakes, pay through HitPay and collect from the outlet.
+
+- **Pick-up only** at 17 Ground Floor, Jalan Balai Polis, 50000 Kuala Lumpur, Friday to Sunday, 10am to 5pm. No delivery. Customers may send their own Lalamove or Grab rider with the order number.
+- **Bake days** default to Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: full box = 2, half box = 1).
+- **Orders close at 11:59pm MYT the day before** each bake day.
+
+Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, HitPay hosted checkout, Vercel.
+
+## What is in Phase 1
+
+| Area | Where |
+| --- | --- |
+| Database schema, capacity and payment rules | `supabase/migrations/` |
+| Sample menu and the next 6 bake days | `supabase/seed.sql` |
+| Database tests (capacity, cut-off, idempotent payment) | `supabase/tests/capacity.sql` |
+| Pricing (pure, shared by server and browser) | `src/lib/pricing.ts` |
+| Order creation, capacity hold, HitPay request | `src/lib/orders.ts`, `POST /api/orders` |
+| HitPay client and webhook verification | `src/lib/hitpay.ts`, `POST /api/webhooks/hitpay` |
+| WhatsApp messages behind an interface | `src/lib/messaging/`, `src/lib/notifications.ts` |
+| Pages: home, `/order` wizard, `/order/[orderNo]` status, `/pick-up` | `src/app/` |
+
+Admin screens (bake days, order list, production sheet, collection desk) are Phase 2.
+
+## How an order works
+
+1. The browser sends the bag to `POST /api/orders`. The server **re-prices every line from the database**; if the total differs from what the customer saw, it returns `409 PRICE_CHANGED`.
+2. `create_order()` in Postgres locks the bake-day row (`SELECT ... FOR UPDATE`), checks the cut-off and remaining units, and creates a `pending_payment` order that **holds capacity for 20 minutes**. Two buyers can never take the last cake.
+3. The server creates a HitPay payment request and redirects the customer to HitPay.
+4. HitPay calls `POST /api/webhooks/hitpay`. The signature is checked (HMAC-SHA256 of the raw body with the webhook salt). `mark_order_paid()` checks the amount and currency and marks the order paid. Replays are ignored. **Only the webhook marks an order paid**; the redirect back is display only.
+5. The WhatsApp confirmation, prepared when the order was created, is released and sent.
+6. If payment arrives after the hold expired and the day has since filled up, the order becomes `paid_overbooked` for the owner to sort out instead of silently overbooking.
+
+Expired holds stop counting towards capacity on their own; the cron job only tidies their status.
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env.local   # fill in the values
+npm run dev
+```
+
+### Environment variables
+
+See `.env.example`. On Vercel, add them under Project Settings > Environment Variables.
+
+| Name | Notes |
+| --- | --- |
+| `SITE_URL` | Public URL, e.g. `https://santara.vercel.app`. Used in payment redirects and messages. |
+| `SUPABASE_URL` | `https://wmseykpcznvpoiurzqzh.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API keys. Server only. |
+| `HITPAY_MODE` | `sandbox` (default) or `live` |
+| `HITPAY_API_KEY` | HitPay > Developers > API keys |
+| `HITPAY_WEBHOOK_SALT` | Salt of the webhook endpoint (HitPay > Developers > Webhooks) |
+| `MESSAGING_PROVIDER` | `console` until the WhatsApp provider is chosen |
+| `CRON_SECRET` | Any long random string; protects `/api/cron/tick` |
+| `NEXT_PUBLIC_OUTLET_PHONE` | Outlet phone in E.164, shown to customers and riders. Optional for now. |
+
+### Database
+
+The migrations in `supabase/migrations/` were applied to the Supabase project on 21 Dec 2026, along with `supabase/seed.sql`. To set up another database, run them in order, then the seed:
+
+```bash
+for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -f "$f"; done
+psql "$DATABASE_URL" -f supabase/seed.sql
+```
+
+All tables have Row Level Security on with no policies, so the browser cannot read or write them directly. Only the server, using the service role key, can.
+
+### HitPay
+
+1. In the HitPay **sandbox** dashboard, create an API key and put it in `HITPAY_API_KEY`.
+2. Under Developers > Webhooks, add an endpoint `https://<your-site>/api/webhooks/hitpay` subscribed to **payment request completed**. Put its salt in `HITPAY_WEBHOOK_SALT`.
+3. Place a test order and pay with a sandbox method. The order page should flip to "Order confirmed" within a few seconds.
+
+**Switching to live:** create a live API key and a live webhook endpoint in the live dashboard, then set `HITPAY_MODE=live`, `HITPAY_API_KEY` and `HITPAY_WEBHOOK_SALT` to the live values and redeploy. Test with one real low-value order before announcing.
+
+### Adding bake days
+
+Until the Phase 2 admin exists, add days in the Supabase SQL editor. Capacity, cut-off and pick-up hours fill in from settings:
+
+```sql
+insert into bake_day (date) values ('2027-01-08'), ('2027-01-09'), ('2027-01-10');
+```
+
+To change a day's capacity (in units, 2 per full cake): `update bake_day set capacity_units = 600 where date = '2027-01-08';`
+To close a day: `update bake_day set status = 'closed' where date = '2027-01-08';`
+
+Defaults live in the `setting` table (`default_capacity_units`, `cutoff_days_before`, `cutoff_local_time`, `hold_minutes`, `pickup_start`, `pickup_end`).
+
+### Menu
+
+The seeded menu is a **placeholder** (names and prices to be confirmed). Edit `product`, `product_variant` and `product_option` in Supabase, or change `supabase/seed.sql` and re-run it (it upserts by slug). Prices are in sen: RM 68.00 = `6800`. Price changes never alter existing orders, which keep a snapshot.
+
+### WhatsApp
+
+Messages go through the `MessageSender` interface in `src/lib/messaging/types.ts`. With `MESSAGING_PROVIDER=console`, messages are only logged. To add a provider (for example Strive or the WhatsApp Cloud API), implement `send()` in a new file under `src/lib/messaging/` and register it in `getSender()`.
+
+### Cron
+
+`vercel.json` runs `/api/cron/tick` once a day (Vercel Hobby allows daily crons only). It expires lapsed holds and retries failed messages. On Vercel Pro, change the schedule to every 5 minutes (`*/5 * * * *`).
+
+## Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test                     # pricing, phone, HitPay signature and amounts, time zone
+npm run build
+psql -f supabase/tests/capacity.sql   # against a database with the migrations and seed applied
+```
+
+CI runs all of these on every pull request, including the database tests against Postgres 17.

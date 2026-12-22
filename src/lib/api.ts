@@ -1,0 +1,18 @@
+import { NextResponse } from "next/server";
+
+export type ErrorCode =
+  | "VALIDATION"
+  | "DAY_NOT_FOUND"
+  | "DAY_CLOSED"
+  | "DAY_FULL"
+  | "PRICE_CHANGED"
+  | "EMPTY_BAG"
+  | "NOT_FOUND"
+  | "UNAUTHORIZED"
+  | "PAYMENT_FAILED"
+  | "INTERNAL";
+
+/** One error shape for every endpoint: { error: { code, message, ...extra } } */
+export function apiError(status: number, code: ErrorCode, message: string, extra: Record<string, unknown> = {}) {
+  return NextResponse.json({ error: { code, message, ...extra } }, { status });
+}
