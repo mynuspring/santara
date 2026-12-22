@@ -24,6 +24,11 @@ export function formatDateTime(iso: string): string {
   return `${day}, ${formatTime(d)}`;
 }
 
+/** "25 Dec 2026" for a timestamp, shown in Malaysia time. */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-MY", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+}
+
 function formatTime(d: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: TZ,

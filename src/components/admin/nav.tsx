@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/collect", label: "Pick-up day" },
   { href: "/admin/orders", label: "Orders" },
+  { href: "/admin/customers", label: "Customers" },
   { href: "/admin/bake-days", label: "Bake days" },
   { href: "/admin/products", label: "Cakes" },
 ];
