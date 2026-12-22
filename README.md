@@ -21,7 +21,19 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, H
 | WhatsApp messages behind an interface | `src/lib/messaging/`, `src/lib/notifications.ts` |
 | Pages: home, `/order` wizard, `/order/[orderNo]` status, `/pick-up` | `src/app/` |
 
-Admin screens (bake days, order list, production sheet, collection desk) are Phase 2.
+### Admin (Phase 2)
+
+Staff use `/admin`, signing in with a one-time email link.
+
+| Screen | What it does |
+| --- | --- |
+| `/admin` | Next bake days: cakes sold against capacity, paid and unpaid orders, revenue; alerts for overbooked orders and failed messages |
+| `/admin/collect` | Collection desk: pick the day, search by order number (e.g. `0042`), phone or name, see who is collecting, mark collected (with undo). "Mark all ready" sends each customer or named collector a WhatsApp |
+| `/admin/orders` | All orders with filters by day, status and search; order page with items, customer, collector, payments, messages, history, notes and status changes |
+| `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
+| `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
+
+Every staff change is written to `order_event` and `audit_log`. Only the owner can cancel an order or confirm an overbooked one; refunds are done in the HitPay dashboard for now.
 
 ## How an order works
 
@@ -69,6 +81,21 @@ psql "$DATABASE_URL" -f supabase/seed.sql
 
 All tables have Row Level Security on with no policies, so the browser cannot read or write them directly. Only the server, using the service role key, can.
 
+### Staff sign-in
+
+1. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase > Project Settings > API keys, the publishable or anon key).
+2. In Supabase > Authentication > URL Configuration, set the Site URL to your site and add `https://<your-site>/admin/auth/callback` to the redirect URLs.
+3. Add each staff member in the SQL editor. Only these emails can sign in:
+
+```sql
+insert into staff_user (email, name, role) values ('owner@example.com', 'Owner name', 'owner');
+insert into staff_user (email, name, role) values ('staff@example.com', 'Staff name', 'staff');
+```
+
+To remove access: `update staff_user set is_active = false where email = '...';`
+
+Supabase's built-in email sender is rate-limited to a few emails an hour, which is fine for a handful of staff. Add your own SMTP under Authentication > Emails if you need more.
+
 ### HitPay
 
 1. In the HitPay **sandbox** dashboard, create an API key and put it in `HITPAY_API_KEY`.
@@ -79,7 +106,7 @@ All tables have Row Level Security on with no policies, so the browser cannot re
 
 ### Adding bake days
 
-Until the Phase 2 admin exists, add days in the Supabase SQL editor. Capacity, cut-off and pick-up hours fill in from settings:
+Use `/admin/bake-days`. You can also add days in the Supabase SQL editor; capacity, cut-off and pick-up hours fill in from settings:
 
 ```sql
 insert into bake_day (date) values ('2027-01-08'), ('2027-01-09'), ('2027-01-10');

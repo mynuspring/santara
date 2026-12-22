@@ -1,11 +1,23 @@
-/** Placeholder artwork until real photos arrive: a simple cake-slab illustration. */
+/** The cake's photo when it has one, otherwise a simple cake-slab illustration. */
 const PALETTES: Record<string, { crumb: string; top: string; bg: string }> = {
   "classic-banana": { crumb: "#e9b866", top: "#a8622c", bg: "#fbe9b7" },
   "chocolate-banana": { crumb: "#d9a35c", top: "#4a2a17", bg: "#f2dccb" },
   "walnut-banana": { crumb: "#e2ad5f", top: "#8a5a2b", bg: "#e3eedf" },
 };
 
-export function ProductArt({ slug, className = "" }: { slug: string; className?: string }) {
+export function ProductArt({
+  slug,
+  imageUrl,
+  className = "",
+}: {
+  slug: string;
+  imageUrl?: string | null;
+  className?: string;
+}) {
+  if (imageUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={imageUrl} alt="" loading="lazy" className={`aspect-[8/5] object-cover ${className}`} />;
+  }
   const p = PALETTES[slug] ?? PALETTES["classic-banana"];
   return (
     <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className={className}>

@@ -34,3 +34,24 @@ export function orderConfirmed(to: string, p: OrderConfirmedParams): OutgoingMes
     text,
   };
 }
+
+export interface OrderReadyParams {
+  name: string; // the person collecting
+  orderNo: string;
+  bakeDate: string;
+  pickupHours: string;
+}
+
+/** Sent when staff mark an order ready, to the named collector or else the buyer. */
+export function orderReady(to: string, p: OrderReadyParams): OutgoingMessage {
+  const text = [
+    `Hi ${p.name}, Santara order ${p.orderNo} is ready for collection.`,
+    ``,
+    `Collect today (${p.bakeDate}), ${p.pickupHours}, at:`,
+    `${OUTLET.address}`,
+    `${OUTLET.mapsUrl}`,
+    ``,
+    `Show order number ${p.orderNo} at the counter.`,
+  ].join("\n");
+  return { to, template: "order_ready", params: { ...p }, text };
+}
