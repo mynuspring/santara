@@ -19,7 +19,7 @@ grant usage, select on sequence public.test_order_no_seq to service_role;
 
 -- Test orders take none of the day's cakes.
 create or replace function public.bake_day_used_units(p_bake_day_id uuid) returns int
-language sql stable as $$
+language sql stable set search_path = public as $$
   select coalesce(sum(o.capacity_units), 0)::int
   from public.orders o
   where o.bake_day_id = p_bake_day_id
