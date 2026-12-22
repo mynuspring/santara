@@ -38,12 +38,6 @@ export const orderInputSchema = z
       email: z.union([z.string().trim().email("Enter a valid email.").max(120), z.literal("")]).optional(),
       marketingOptIn: z.boolean().optional(),
     }),
-    collector: z
-      .object({
-        name: z.string().trim().min(1, "Enter the collector's name.").max(80).transform(stripTags),
-        phone,
-      })
-      .nullish(),
     remarks: z.string().max(300).optional().transform((v) => (v ? stripTags(v) : "")),
     acceptTerms: z.literal(true, { message: "Please accept the order terms." }),
     clientTotalCents: z.number().int().min(0),

@@ -12,7 +12,7 @@ const FAQ = [
   ["Do you deliver?", "No. Every order is collected from our outlet. If you can't come, book your own Lalamove or Grab rider to collect for you."],
   ["What does my rider need?", "Your order number (it starts with SNT). The rider shows it at the counter and we hand over the box."],
   ["When can I collect?", "On the bake day you chose, between 10am and 5pm. We are open Friday to Sunday only."],
-  ["Can someone else collect?", "Yes. Add their name and phone number when you order, or just give them your order number."],
+  ["Can someone else collect?", "Yes. Just give them your order number to show at the counter."],
   ["When do orders close?", "At 11:59pm the night before each bake day, or earlier if the day sells out."],
 ];
 

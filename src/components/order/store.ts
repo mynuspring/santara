@@ -11,9 +11,6 @@ export interface Details {
   name: string;
   phone: string;
   email: string;
-  collectorOn: boolean;
-  collectorName: string;
-  collectorPhone: string;
   remarks: string;
 }
 
@@ -36,9 +33,6 @@ const emptyDetails: Details = {
   name: "",
   phone: "",
   email: "",
-  collectorOn: false,
-  collectorName: "",
-  collectorPhone: "",
   remarks: "",
 };
 

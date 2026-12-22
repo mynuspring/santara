@@ -48,7 +48,6 @@ export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPr
         bakeDayId: day.id,
         items: bag.map((b) => ({ variantId: b.variantId, qty: b.qty, cut: b.cut ?? null, optionCode: b.optionCode ?? null })),
         customer: { name: details.name, phone: details.phone, email: details.email },
-        collector: details.collectorOn ? { name: details.collectorName, phone: details.collectorPhone } : null,
         remarks: details.remarks,
         acceptTerms: true, // the button is disabled until the box is ticked
         clientTotalCents: quote.totalCents,
@@ -88,10 +87,7 @@ export function StepReview({ placeTestOrder, day, quote, onBack, onRestart, onPr
           {OUTLET.name}, {OUTLET.address}
         </address>
         <p className="mt-3 text-sm text-muted">
-          {details.collectorOn
-            ? `${details.collectorName} will collect. `
-            : "Can't make it? Send a Lalamove or Grab rider with your order number. "}
-          We don&apos;t deliver.
+          Can&apos;t make it? Send a Lalamove or Grab rider with your order number. We don&apos;t deliver.
         </p>
       </div>
 
