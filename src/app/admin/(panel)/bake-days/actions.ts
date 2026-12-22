@@ -15,7 +15,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
 
 /** Add bake days: a single date, or every Fri/Sat/Sun for the next N weeks. Existing dates are skipped. */
 export async function addBakeDays(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const staff = await requireStaff();
+  const staff = await requireStaff(["owner"]);
   const mode = form.get("mode");
   let dates: string[] = [];
 
@@ -65,7 +65,7 @@ const updateSchema = z.object({
 
 /** Change a day's capacity (in cakes), cut-off (Malaysia time) or status. */
 export async function updateBakeDay(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const staff = await requireStaff();
+  const staff = await requireStaff(["owner"]);
   const parsed = updateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const v = parsed.data;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { db } from "@/lib/supabase/server";
@@ -24,6 +25,7 @@ export default async function LabelsPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ show?: string; order?: string; paper?: string; skip?: string }>;
 }) {
+  await requireStaff();
   const { id } = await params;
   const sp = await searchParams;
   const { data: day } = await db().from("bake_day").select("id, date, cutoff_at").eq("id", id).maybeSingle();

@@ -23,7 +23,7 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, H
 
 ### Admin (Phase 2)
 
-Staff use `/admin`, signing in with a one-time email link.
+Staff use `/admin`, signing in with an email and password. A one-time email link also works.
 
 | Screen | What it does |
 | --- | --- |
@@ -34,6 +34,13 @@ Staff use `/admin`, signing in with a one-time email link.
 | `/admin/customers` | Customers with paid orders, total spent and last purchase; search by name, phone or email. Each customer page shows their full purchase history |
 | `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
 | `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
+| `/admin/users` | Owner only: add users with a password and role, change a role, set a new password, turn access off |
+| `/admin/account` | Everyone: change your own password |
+
+There are two roles, defined in `src/lib/roles.ts`:
+
+- **Owner** (`owner`): everything.
+- **Order processing** (`staff` in the database): dashboard without revenue, pick-up day, orders, baking lists and bag labels.
 
 Every staff change is written to `order_event` and `audit_log`. Only the owner can cancel an order or confirm an overbooked one; refunds are done in the HitPay dashboard for now.
 
@@ -99,14 +106,15 @@ All tables have Row Level Security on with no policies, so the browser cannot re
 
 1. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase > Project Settings > API keys, the publishable or anon key).
 2. In Supabase > Authentication > URL Configuration, set the Site URL to your site and add `https://<your-site>/admin/auth/callback` to the redirect URLs.
-3. Add each staff member in the SQL editor. Only these emails can sign in:
+3. Add the first owner in the SQL editor, then sign in with the email link and set a password under **My account**:
 
 ```sql
 insert into staff_user (email, name, role) values ('owner@example.com', 'Owner name', 'owner');
-insert into staff_user (email, name, role) values ('staff@example.com', 'Staff name', 'staff');
 ```
 
-To remove access: `update staff_user set is_active = false where email = '...';`
+Add everyone else at `/admin/users`. The owner chooses each password and passes it on; no email is sent. Setting a new password signs that user out everywhere, and turning access off works on their next click. After 10 wrong passwords an account has to wait 15 minutes, though the email link still works.
+
+Every admin page and action must call `requireStaff()` itself, with `["owner"]` when it is owner only. The layout check alone is not enough.
 
 Supabase's built-in email sender is rate-limited to a few emails an hour, which is fine for a handful of staff. Add your own SMTP under Authentication > Emails if you need more.
 

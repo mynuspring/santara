@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
@@ -13,6 +14,7 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<{ day?: string; status?: string; q?: string }>;
 }) {
+  await requireStaff();
   const sp = await searchParams;
   const status = sp.status ?? "paid_all";
   const [days, orders] = await Promise.all([

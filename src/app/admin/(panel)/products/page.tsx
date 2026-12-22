@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { listAdminProducts } from "@/lib/admin-products";
 import { formatRM } from "@/lib/money";
 import { CATEGORIES, shortLabel } from "@/lib/pricing";
@@ -7,6 +8,7 @@ import { btn, cx } from "@/components/ui/styles";
 export const metadata = { title: "Menu" };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  await requireStaff(["owner"]);
   const [products, sp] = await Promise.all([listAdminProducts(), searchParams]);
   return (
     <div>

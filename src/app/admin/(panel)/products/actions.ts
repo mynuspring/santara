@@ -52,7 +52,7 @@ function revalidateMenu() {
 
 /** Create or update a menu item with its sizes, choices and photo. */
 export async function saveProduct(_prev: ProductResult | null, form: FormData): Promise<ProductResult> {
-  const staff = await requireStaff();
+  const staff = await requireStaff(["owner"]);
 
   const parsed = baseSchema.safeParse({
     id: str(form, "id"),
