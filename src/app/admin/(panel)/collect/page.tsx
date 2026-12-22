@@ -5,11 +5,11 @@ import { listAdminBakeDays, listOrders, type AdminOrderRow } from "@/lib/admin-d
 import { byPickupTime, canCollect, needsLabel, pickupStage, type PickupStage } from "@/lib/pickup";
 import { formatBakeDate, formatDateTime, formatHours, todayMY } from "@/lib/time";
 import { StatusBadge, TestBadge } from "@/components/admin/status-badge";
-import { BagCount, BulkCollect, OrderTick, StatusButton } from "@/components/admin/order-buttons";
+import { BagCount, BulkOrders, OrderTick, StatusButton } from "@/components/admin/order-buttons";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
 const TABS: { stage: PickupStage; label: string; hint: string; empty: string }[] = [
-  { stage: "new", label: "New", hint: "Print the labels and stick one on each bag. Printing moves the orders to Preparing.", empty: "No new orders waiting for a label." },
+  { stage: "new", label: "New", hint: "Print all the labels, or tick orders to print only theirs. Printing moves those orders to Preparing.", empty: "No new orders waiting for a label." },
   { stage: "preparing", label: "Preparing", hint: "Hand over each bag, then tick it and mark it collected. You can tick many at once.", empty: "Nothing is being prepared." },
   { stage: "collected", label: "Collected", hint: "Done for the day.", empty: "Nothing collected yet." },
 ];
@@ -54,7 +54,7 @@ export default async function PickupDayPage({
   const list = found ? found.sort(byPickupTime) : groups[tab.stage].filter((o) => !slot || o.pickupFrom?.startsWith(slot));
   const unlabelled = all.filter(needsLabel);
   const bags = unlabelled.reduce((s, o) => s + o.bagCount, 0);
-  const canTick = found !== null || tab.stage === "preparing";
+  const canTick = found !== null || tab.stage !== "collected";
   const href = (stage: string) => `/admin/collect?day=${day.id}&stage=${stage}`;
 
   const rows = (
@@ -160,7 +160,7 @@ export default async function PickupDayPage({
           )}
           {!found && tab.stage !== "collected" && bags > 0 && (
             <Link href={`/admin/bake-days/${day.id}/labels`} className={cx(btn.base, btn.primary)}>
-              Print {bags} bag {bags === 1 ? "label" : "labels"}
+              Print {bags === 1 ? "1 bag label" : `all ${bags} bag labels`}
             </Link>
           )}
         </div>
@@ -190,7 +190,14 @@ export default async function PickupDayPage({
 
       {canTick ? (
         <div className="mt-3">
-          <BulkCollect warning={day.date !== today ? `Pick-up is ${formatBakeDate(day.date)}, not today.` : undefined}>{rows}</BulkCollect>
+          <BulkOrders
+            key={found ? "found" : tab.stage}
+            collect={found !== null || tab.stage === "preparing"}
+            labelsHref={`/admin/bake-days/${day.id}/labels`}
+            warning={day.date !== today ? `Pick-up is ${formatBakeDate(day.date)}, not today.` : undefined}
+          >
+            {rows}
+          </BulkOrders>
         </div>
       ) : (
         rows
