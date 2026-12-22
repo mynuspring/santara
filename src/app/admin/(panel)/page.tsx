@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays } from "@/lib/admin-data";
 import { db } from "@/lib/supabase/server";
 import { formatRM } from "@/lib/money";
@@ -8,6 +9,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { card, cx } from "@/components/ui/styles";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const isOwner = (await requireStaff()).role === "owner";
   const { denied } = await searchParams;
   const today = todayMY();
   const days = (await listAdminBakeDays(today)).slice(0, 8);
@@ -48,7 +50,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <h2 className="mt-8 text-xl">Upcoming bake days</h2>
       {days.length === 0 ? (
         <p className="mt-2 text-muted">
-          No upcoming bake days. <Link href="/admin/bake-days" className="font-bold text-primary underline">Add some</Link>.
+          No upcoming bake days.{" "}
+          {isOwner && <Link href="/admin/bake-days" className="font-bold text-primary underline">Add some</Link>}
         </p>
       ) : (
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -78,8 +81,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <dd className="text-right font-bold text-ink">{d.paidOrders}</dd>
                   <dt>Awaiting payment</dt>
                   <dd className="text-right font-bold text-ink">{d.pendingOrders}</dd>
-                  <dt>Revenue</dt>
-                  <dd className="text-right font-bold text-ink">{formatRM(d.revenueCents)}</dd>
+                  {isOwner && (
+                    <>
+                      <dt>Revenue</dt>
+                      <dd className="text-right font-bold text-ink">{formatRM(d.revenueCents)}</dd>
+                    </>
+                  )}
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-x-3 text-sm font-bold text-primary">
                   <Link href={`/admin/bake-days/${d.id}/production`} className="underline">

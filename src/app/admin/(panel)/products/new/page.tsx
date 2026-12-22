@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { ProductForm } from "@/components/admin/product-form";
 
 export const metadata = { title: "Add an item" };
 
-export default function NewProductPage() {
+export default async function NewProductPage() {
+  await requireStaff(["owner"]);
   return (
     <div>
       <Link href="/admin/products" className="text-sm font-bold text-primary underline">

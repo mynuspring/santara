@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays } from "@/lib/admin-data";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
 import { unitsToFullCakes } from "@/lib/pricing";
@@ -7,6 +8,7 @@ import { AddBakeDaysForm, EditBakeDay } from "@/components/admin/bake-day-forms"
 import { card, cx } from "@/components/ui/styles";
 
 export default async function BakeDaysPage() {
+  await requireStaff(["owner"]);
   const days = await listAdminBakeDays();
   return (
     <div>
