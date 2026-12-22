@@ -58,7 +58,7 @@ Expired holds stop counting towards capacity on their own; the cron job only tid
 
 ## From order to collection
 
-1. **New.** The customer chooses a day and a one-hour pick-up time within its pick-up hours (there is no limit per hour). Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, items, pick-up time and a QR code that opens the order for signed-in staff. Only orders without a label are included, so late orders print on their own.
+1. **New.** The customer chooses a day and a one-hour pick-up time within its pick-up hours (there is no limit per hour). Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, part of the phone number (`012***9204`), every item, pick-up time and a QR code that opens the order for signed-in staff. Longer orders print in two columns of smaller text, and very long ones carry on to a second label marked 2/2. Only orders without a label are included, so late orders print on their own.
 2. **Preparing.** Printing the labels moves those orders here by itself. Browsers don't report a cancelled print window, so a cancelled print counts too; print again from the same page or with "Reprint labels".
 3. **Collected.** Tick the orders handed over, on `/admin/collect` or `/admin/orders`, and mark them collected together. Or scan a label and mark that one. "Undo collected" returns an order to Preparing.
 

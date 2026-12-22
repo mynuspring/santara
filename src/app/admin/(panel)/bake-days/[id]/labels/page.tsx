@@ -6,8 +6,9 @@ import { db } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { listOrders } from "@/lib/admin-data";
 import { byPickupTime, labelSheets, needsLabel, pickupStage } from "@/lib/pickup";
+import { layoutItems } from "@/lib/bag-label";
 import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
-import { BagLabel, type BagLabelData } from "@/components/admin/bag-label";
+import { BagLabel, labelItems, type BagLabelData } from "@/components/admin/bag-label";
 import { PrintLabels } from "@/components/admin/order-buttons";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
@@ -49,7 +50,10 @@ export default async function LabelsPage({
         const qr = await QRCode.toString(`${env.siteUrl()}/admin/orders/${encodeURIComponent(order.orderNo)}`, { type: "svg", margin: 0 });
         const time = order.pickupFrom && order.pickupTo ? `, ${formatHours(order.pickupFrom, order.pickupTo)}` : "";
         const pickup = formatBakeDate(day.date) + time;
-        return Array.from({ length: order.bagCount }, (_, n) => ({ order, bag: n + 1, qr, pickup }));
+        const parts = layoutItems(labelItems(order), large ? "roll" : "sticker", Boolean(order.remarks));
+        return Array.from({ length: order.bagCount }, (_, n) =>
+          parts.map((items, p) => ({ order, bag: n + 1, items, part: p + 1, parts: parts.length, qr, pickup })),
+        ).flat();
       }),
     )
   ).flat();
@@ -109,7 +113,7 @@ export default async function LabelsPage({
             </button>
           </form>
           <p className="text-xs text-muted">
-            Printing moves new orders to Preparing. Labels come out in pick-up time order. In the print window, set margins to none and scale to 100%. A4 sheets are 99.1 × 57 mm stickers (Avery L7173 or the same size).
+            Printing moves new orders to Preparing. Labels come out in pick-up time order. A very long order carries on to a second label, marked 1/2 and 2/2: stick both on the bag. In the print window, set margins to none and scale to 100%. A4 sheets are 99.1 × 57 mm stickers (Avery L7173 or the same size).
           </p>
         </div>
         {labels.length === 0 && (
