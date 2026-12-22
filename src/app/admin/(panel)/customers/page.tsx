@@ -11,7 +11,7 @@ export default async function CustomersPage({
 }: {
   searchParams: Promise<{ view?: string; sort?: string; q?: string; page?: string }>;
 }) {
-  await requireStaff();
+  await requireStaff(["owner"]);
   const sp = await searchParams;
   const q = sp.q?.trim() ?? "";
   const view = oneOf(CUSTOMER_VIEWS, sp.view, "buyers");

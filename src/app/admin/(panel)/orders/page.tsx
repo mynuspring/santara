@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
-import { getStaff } from "@/lib/staff";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
 import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
@@ -14,19 +14,19 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<{ day?: string; status?: string; q?: string }>;
 }) {
+  const isOwner = (await requireStaff()).role === "owner";
   const sp = await searchParams;
   const status = sp.status ?? "paid_all";
-  const [days, orders, staff] = await Promise.all([
+  const [days, orders] = await Promise.all([
     listAdminBakeDays(),
     listOrders({ bakeDayId: sp.day || undefined, status: status === "all" ? undefined : status, q: sp.q }),
-    getStaff(),
   ]);
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl">Orders</h1>
-        {staff?.role === "owner" && (
+        {isOwner && (
           <Link href="/admin/test-orders" className="text-sm font-bold text-primary underline">
             Test orders
           </Link>

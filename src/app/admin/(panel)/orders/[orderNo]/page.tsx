@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminOrder } from "@/lib/admin-data";
-import { getStaff } from "@/lib/staff";
+import { requireStaff } from "@/lib/staff";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock, formatDateTime } from "@/lib/time";
 import { smsEnabled } from "@/lib/ready-sms";
@@ -20,12 +20,11 @@ const NEXT: Record<string, ("paid" | "in_production" | "ready" | "completed")[]>
 };
 
 export default async function AdminOrderPage({ params }: { params: Promise<{ orderNo: string }> }) {
+  const isOwner = (await requireStaff()).role === "owner";
   const { orderNo } = await params;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const o = (await getAdminOrder(decodeURIComponent(orderNo))) as any;
   if (!o) notFound();
-  const staff = await getStaff();
-  const isOwner = staff?.role === "owner";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const events = [...(o.order_event ?? [])].sort((a: any, b: any) => a.created_at.localeCompare(b.created_at));
   const readySent = (o.notification ?? []).some((n: { template: string; status: string }) => n.template === "order_ready" && n.status === "sent");
@@ -162,9 +161,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
               {o.customer.phone_e164}
             </a>
             {o.customer.email && <p>{o.customer.email}</p>}
-            <Link href={`/admin/customers/${o.customer.id}`} className="mt-2 block font-bold text-primary underline">
-              Purchase history
-            </Link>
+            {isOwner && (
+              <Link href={`/admin/customers/${o.customer.id}`} className="mt-2 block font-bold text-primary underline">
+                Purchase history
+              </Link>
+            )}
             {o.collector_name && (
               <div className="mt-3 border-t border-line pt-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-muted">Collector</p>

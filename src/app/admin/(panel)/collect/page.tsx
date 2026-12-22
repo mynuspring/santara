@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { shortLabel } from "@/lib/pricing";
 import { listAdminBakeDays, listOrders, type AdminOrderRow } from "@/lib/admin-data";
 import { smsEnabled } from "@/lib/ready-sms";
@@ -28,6 +29,7 @@ export default async function PickupDayPage({
 }: {
   searchParams: Promise<{ day?: string; q?: string; stage?: string }>;
 }) {
+  await requireStaff();
   const sp = await searchParams;
   const today = todayMY();
   const days = await listAdminBakeDays();

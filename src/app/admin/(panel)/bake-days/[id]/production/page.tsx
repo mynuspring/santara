@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { shortLabel } from "@/lib/pricing";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/supabase/server";
@@ -15,6 +16,7 @@ export default async function ProductionPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ view?: string; tests?: string }>;
 }) {
+  const isOwner = (await requireStaff()).role === "owner";
   const { id } = await params;
   const { view, tests } = await searchParams;
   const { data: day } = await db().from("bake_day").select("id, date, cutoff_at, pickup_start, pickup_end, status").eq("id", id).maybeSingle();
@@ -35,8 +37,8 @@ export default async function ProductionPage({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href="/admin/bake-days" className="text-sm font-bold text-primary underline">
-          ← Bake days
+        <Link href={isOwner ? "/admin/bake-days" : "/admin"} className="text-sm font-bold text-primary underline">
+          ← {isOwner ? "Bake days" : "Dashboard"}
         </Link>
         <div className="flex flex-wrap gap-2">
           <Link
