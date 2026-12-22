@@ -70,6 +70,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                     </td>
                     <td className={cx("whitespace-nowrap px-3 py-3 text-right", o.paid ? "font-bold" : "text-muted")}>
                       {formatRM(o.totalCents)}
+                      {o.refundedCents > 0 && (
+                        <span className="block text-xs font-normal text-muted">after {formatRM(o.refundedCents)} refund</span>
+                      )}
                     </td>
                     <td className="px-5 py-3">
                       <StatusBadge status={o.status} />

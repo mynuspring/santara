@@ -59,6 +59,14 @@ export function todayMY(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now);
 }
 
+/** A Malaysian day as exact moments: from is included, to is not. */
+export function dayRangeMY(from: string, to = from): { from: string; to: string } {
+  return {
+    from: new Date(`${from}T00:00:00+08:00`).toISOString(),
+    to: new Date(`${addDays(to, 1)}T00:00:00+08:00`).toISOString(),
+  };
+}
+
 export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

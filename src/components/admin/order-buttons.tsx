@@ -5,6 +5,7 @@ import {
   addOrderNote,
   markLabelsPrinted,
   markOrdersCollected,
+  recordRefund,
   setBagCount,
   setOrderStatus,
 } from "@/app/admin/order-actions";
@@ -63,13 +64,43 @@ export function CancelOrder({ orderId }: { orderId: string }) {
           Reason
           <input name="note" required maxLength={300} className={cx(input, "mt-1")} />
         </label>
-        <p className="text-xs text-muted">This frees the capacity. Refunds are made in the HitPay dashboard for now.</p>
+        <p className="text-xs text-muted">This frees the capacity. If the order was paid, refund it in HitPay, then record the refund here.</p>
         <button type="submit" disabled={pending} className={cx(btn.base, btn.secondary, "min-h-9 text-danger")}>
           {pending ? "Cancelling…" : "Cancel order"}
         </button>
         {state && <p role="status" className={cx("text-sm", state.ok ? "text-leaf" : "text-danger")}>{state.message}</p>}
       </form>
     </details>
+  );
+}
+
+/** Note the total refunded on a paid order. The money itself is returned in HitPay. */
+export function RefundForm({ orderId, totalCents, refundedCents }: { orderId: string; totalCents: number; refundedCents: number }) {
+  const [state, action, pending] = useActionState(recordRefund, null);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="orderId" value={orderId} />
+      <label className="block text-xs font-bold">
+        Total refunded so far (RM)
+        <input
+          key={refundedCents}
+          name="amount"
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          min="0"
+          max={(totalCents / 100).toFixed(2)}
+          required
+          defaultValue={refundedCents ? (refundedCents / 100).toFixed(2) : ""}
+          className={cx(input, "mt-1 w-36")}
+        />
+      </label>
+      <p className="text-xs text-muted">This only notes the amount for your sales figures. Make the refund itself in HitPay.</p>
+      <button type="submit" disabled={pending} className={cx(btn.base, btn.secondary, "min-h-9 px-4 text-sm")}>
+        {pending ? "Saving…" : "Record refund"}
+      </button>
+      {state && <p role="status" className={cx("text-sm", state.ok ? "text-leaf" : "text-danger")}>{state.message}</p>}
+    </form>
   );
 }
 

@@ -6,7 +6,7 @@ import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { waLink } from "@/lib/phone";
 import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
-import { BagCount, CancelOrder, NoteForm, StatusButton } from "@/components/admin/order-buttons";
+import { BagCount, CancelOrder, NoteForm, RefundForm, StatusButton } from "@/components/admin/order-buttons";
 import { DeleteTestOrders } from "@/components/admin/delete-test-orders";
 import { card, cx } from "@/components/ui/styles";
 
@@ -46,7 +46,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
       {o.status === "paid_overbooked" && (
         <p className="mt-3 rounded-[var(--radius-input)] bg-danger-soft px-4 py-3 text-sm text-danger">
           Paid after the hold expired, when the bake day was already full. Either confirm it anyway (bake one extra) or cancel
-          and refund it in HitPay.
+          it, refund it in HitPay and record the refund below.
         </p>
       )}
 
@@ -109,6 +109,8 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
                   <span>
                     {e.type === "note"
                       ? `Note: ${e.data?.note}`
+                      : e.type === "refund_recorded"
+                        ? `Total refunded: ${formatRM(e.data.to_cents)}`
                       : e.to_status
                         ? `${e.from_status ? `${statusLabel(e.from_status)} → ` : ""}${statusLabel(e.to_status)}`
                         : e.type.replace(/_/g, " ")}
@@ -197,6 +199,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
                 </li>
               ))}
             </ul>
+            {o.refunded_cents > 0 && <p className="mt-2 font-bold">Refunded {formatRM(o.refunded_cents)}</p>}
+            {isOwner && o.paid_at && !o.is_test && (
+              <div className="mt-4 border-t border-line pt-4">
+                <RefundForm orderId={o.id} totalCents={o.total_cents} refundedCents={o.refunded_cents} />
+              </div>
+            )}
           </section>
 
           <section className={cx(card, "p-5 text-sm")}>

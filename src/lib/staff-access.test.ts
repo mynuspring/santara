@@ -27,6 +27,6 @@ describe("roles", () => {
   });
   it("shows the owner everything, including users", () => {
     expect(linksFor("owner").map((l) => l.href)).toContain("/admin/users");
-    expect(linksFor("owner")).toHaveLength(7);
+    expect(linksFor("owner")).toHaveLength(8);
   });
 });

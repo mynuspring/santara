@@ -17,6 +17,7 @@ export const ADMIN_LINKS: { href: string; label: string; roles: StaffRole[] }[] 
   { href: "/admin", label: "Dashboard", roles: ["owner", "staff"] },
   { href: "/admin/collect", label: "Pick-up day", roles: ["owner", "staff"] },
   { href: "/admin/orders", label: "Orders", roles: ["owner", "staff"] },
+  { href: "/admin/analytics", label: "Analytics", roles: ["owner"] },
   { href: "/admin/customers", label: "Customers", roles: ["owner"] },
   { href: "/admin/bake-days", label: "Bake days", roles: ["owner"] },
   { href: "/admin/products", label: "Menu", roles: ["owner"] },

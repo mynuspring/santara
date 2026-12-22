@@ -53,7 +53,7 @@ export async function getCustomer(id: string) {
     db()
       .from("orders")
       .select(
-        "order_no, status, total_cents, created_at, paid_at, bake_day!inner (date), " +
+        "order_no, status, total_cents, refunded_cents, created_at, paid_at, bake_day!inner (date), " +
           "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty)",
       )
       .eq("customer_id", id)
@@ -66,8 +66,11 @@ export async function getCustomer(id: string) {
   const orders = (rows ?? []).map((o: any) => ({
     orderNo: o.order_no as string,
     status: o.status as string,
-    paid: (PAID_STATUSES as readonly string[]).includes(o.status),
-    totalCents: o.total_cents as number,
+    // Fully refunded orders are not purchases
+    paid: (PAID_STATUSES as readonly string[]).includes(o.status) && (o.refunded_cents === 0 || o.refunded_cents < o.total_cents),
+    /** After refunds */
+    totalCents: (o.total_cents - o.refunded_cents) as number,
+    refundedCents: o.refunded_cents as number,
     createdAt: o.created_at as string,
     boughtAt: (o.paid_at ?? o.created_at) as string,
     bakeDate: o.bake_day.date as string,
