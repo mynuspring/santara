@@ -159,7 +159,7 @@ export async function getAdminOrder(orderNo: string) {
     .select(
       "id, order_no, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
         "hold_expires_at, collector_name, collector_phone, remarks, bag_count, labels_printed_at, " +
-        "customer!inner (name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
+        "customer!inner (id, name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents), " +
         "payment (provider_ref, amount_cents, method, status, created_at), " +
         "order_event (id, type, from_status, to_status, actor, data, created_at), " +

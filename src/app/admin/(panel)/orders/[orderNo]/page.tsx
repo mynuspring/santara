@@ -154,6 +154,9 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
               {o.customer.phone_e164}
             </a>
             {o.customer.email && <p>{o.customer.email}</p>}
+            <Link href={`/admin/customers/${o.customer.id}`} className="mt-2 block font-bold text-primary underline">
+              Purchase history
+            </Link>
             {o.collector_name && (
               <div className="mt-3 border-t border-line pt-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-muted">Collector</p>
