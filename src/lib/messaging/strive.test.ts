@@ -4,7 +4,7 @@ import { striveSender, striveVariables } from "./strive";
 const msg = {
   to: "+60123456789",
   channel: "whatsapp" as const,
-  template: "order_ready" as const,
+  template: "order_confirmed" as const,
   params: { orderNo: "SNT-2612-0001", name: "Aisyah" },
   text: "Hello",
 };

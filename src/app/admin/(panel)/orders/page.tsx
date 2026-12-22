@@ -1,17 +1,22 @@
 import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
 import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatDateTime } from "@/lib/time";
-import { StatusBadge, statusLabel } from "@/components/admin/status-badge";
+import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
+import { canCollect } from "@/lib/pickup";
+import { BulkCollect, OrderTick } from "@/components/admin/order-buttons";
+import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
+import { shortLabel } from "@/lib/pricing";
 import { btn, cx, input } from "@/components/ui/styles";
 
-const STATUSES = ["paid_all", "pending_payment", "paid", "paid_overbooked", "in_production", "ready", "completed", "expired", "cancelled"];
+const STATUSES = ["paid_all", "pending_payment", "paid", "paid_overbooked", "in_production", "completed", "expired", "cancelled"];
 
 export default async function OrdersPage({
   searchParams,
 }: {
   searchParams: Promise<{ day?: string; status?: string; q?: string }>;
 }) {
+  const isOwner = (await requireStaff()).role === "owner";
   const sp = await searchParams;
   const status = sp.status ?? "paid_all";
   const [days, orders] = await Promise.all([
@@ -21,7 +26,14 @@ export default async function OrdersPage({
 
   return (
     <div>
-      <h1 className="text-3xl">Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl">Orders</h1>
+        {isOwner && (
+          <Link href="/admin/test-orders" className="text-sm font-bold text-primary underline">
+            Test orders
+          </Link>
+        )}
+      </div>
       <form className="mt-4 flex flex-wrap items-end gap-3" role="search">
         <label className="text-xs font-bold">
           Bake day
@@ -58,14 +70,19 @@ export default async function OrdersPage({
         {orders.length} {orders.length === 1 ? "order" : "orders"}
         {orders.length === 200 && " (showing the latest 200)"}
       </p>
+      <div className="mt-2">
+        <BulkCollect>
       <div className="mt-2 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="bg-bg text-left text-xs uppercase tracking-wider text-muted">
             <tr>
+              <th className="w-12 py-3 pl-4">
+                <span className="sr-only">Tick</span>
+              </th>
               <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Bake day</th>
+              <th className="px-4 py-3">Pick-up</th>
               <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Cakes</th>
+              <th className="px-4 py-3">Items</th>
               <th className="px-4 py-3 text-right">Total</th>
               <th className="px-4 py-3">Status</th>
             </tr>
@@ -73,13 +90,17 @@ export default async function OrdersPage({
           <tbody className="divide-y divide-line">
             {orders.map((o) => (
               <tr key={o.id} className="align-top hover:bg-bg/60">
+                <td className="py-3 pl-4">{canCollect(o.status) && <OrderTick orderId={o.id} orderNo={o.orderNo} />}</td>
                 <td className="px-4 py-3">
                   <Link href={`/admin/orders/${encodeURIComponent(o.orderNo)}`} className="font-bold text-primary underline">
                     {o.orderNo}
                   </Link>
                   <span className="block text-xs text-muted">{formatDateTime(o.createdAt)}</span>
                 </td>
-                <td className="px-4 py-3">{formatBakeDate(o.bakeDate)}</td>
+                <td className="px-4 py-3">
+                  {formatBakeDate(o.bakeDate)}
+                  {o.pickupFrom && o.pickupTo && <span className="block text-xs text-muted">{formatHours(o.pickupFrom, o.pickupTo)}</span>}
+                </td>
                 <td className="px-4 py-3">
                   {o.customerName}
                   <span className="block text-xs text-muted">{o.customerPhone}</span>
@@ -88,25 +109,32 @@ export default async function OrdersPage({
                 <td className="px-4 py-3">
                   {o.items.map((i, k) => (
                     <span key={k} className="block">
-                      {i.qty} × {i.productName} ({i.size})
+                      {i.qty} × {i.productName}{i.variantLabel && ` (${shortLabel(i.variantLabel)})`}
                     </span>
                   ))}
                 </td>
                 <td className="px-4 py-3 text-right font-bold">{formatRM(o.totalCents)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={o.status} />
+                  {o.isTest && (
+                    <span className="mt-1 block">
+                      <TestBadge />
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
             {orders.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted">
                   No orders match.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+      </div>
+        </BulkCollect>
       </div>
     </div>
   );

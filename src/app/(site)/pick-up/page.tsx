@@ -5,14 +5,14 @@ import { btn, card, cx } from "@/components/ui/styles";
 
 export const metadata: Metadata = {
   title: "Pick-up and riders",
-  description: "Collect your Santara banana cakes in Kuala Lumpur, Friday to Sunday 10am to 5pm, or send a rider.",
+  description: "Collect your Santara order in Kuala Lumpur, Friday to Sunday 10am to 5pm, or send a rider.",
 };
 
 const FAQ = [
   ["Do you deliver?", "No. Every order is collected from our outlet. If you can't come, book your own Lalamove or Grab rider to collect for you."],
   ["What does my rider need?", "Your order number (it starts with SNT). The rider shows it at the counter and we hand over the box."],
   ["When can I collect?", "On the bake day you chose, between 10am and 5pm. We are open Friday to Sunday only."],
-  ["Can someone else collect?", "Yes. Add their name and phone number when you order, or just give them your order number."],
+  ["Can someone else collect?", "Yes. Just give them your order number to show at the counter."],
   ["When do orders close?", "At 11:59pm the night before each bake day, or earlier if the day sells out."],
 ];
 
@@ -21,7 +21,7 @@ export default function PickUpPage() {
     <div className="mx-auto max-w-[900px] px-4 py-12 lg:px-6">
       <h1 className="text-4xl lg:text-5xl">Pick-up and riders</h1>
       <p className="mt-4 text-lg text-muted">
-        Santara is pick-up only. Collect your cakes fresh on your bake day, or send a rider.
+        Santara is pick-up only. Collect your order fresh on your bake day, or send a rider.
       </p>
 
       <div className={cx(card, "mt-8 p-6")}>

@@ -4,7 +4,7 @@ import { addDays, todayMY } from "@/lib/time";
 export { productionTotals, type ProductionRow } from "@/lib/production";
 
 /** Statuses that count as a sale (capacity used, money received). */
-export const PAID_STATUSES = ["paid", "paid_overbooked", "in_production", "ready", "completed", "partially_refunded"] as const;
+export const PAID_STATUSES = ["paid", "paid_overbooked", "in_production", "completed", "partially_refunded"] as const;
 
 export interface AdminBakeDay {
   id: string;
@@ -35,7 +35,8 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
   const { data: orders, error: e2 } = await db()
     .from("orders")
     .select("bake_day_id, status, capacity_units, total_cents, hold_expires_at")
-    .in("bake_day_id", days.map((d) => d.id));
+    .in("bake_day_id", days.map((d) => d.id))
+    .eq("is_test", false);
   if (e2) throw new Error(e2.message);
 
   const now = Date.now();
@@ -65,8 +66,13 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
 export interface AdminOrderRow {
   id: string;
   orderNo: string;
+  /** Placed by the owner without paying; never counted as a sale */
+  isTest: boolean;
   status: string;
   bakeDate: string;
+  /** The time the customer chose; null on orders placed before times were offered */
+  pickupFrom: string | null;
+  pickupTo: string | null;
   customerName: string;
   customerPhone: string;
   collectorName: string | null;
@@ -78,25 +84,25 @@ export interface AdminOrderRow {
   remarks: string | null;
   bagCount: number;
   labelsPrintedAt: string | null;
-  /** The "ready" text, once one has been attempted. */
-  readySms: { status: string; error: string | null; sentAt: string | null } | null;
   items: { productName: string; variantLabel: string; size: string; cut: string | null; optionLabel: string | null; qty: number }[];
 }
 
 const ORDER_SELECT =
-  "id, order_no, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
-  "bag_count, labels_printed_at, notification (template, status, error, sent_at), " +
+  "id, order_no, is_test, status, total_cents, capacity_units, created_at, collected_at, collector_name, collector_phone, remarks, " +
+  "pickup_from, pickup_to, bag_count, labels_printed_at, " +
   "customer!inner (name, phone_e164), bake_day!inner (date), " +
   "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty)";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapOrder(o: any): AdminOrderRow {
-  const sms = (o.notification ?? []).find((n: { template: string }) => n.template === "order_ready");
   return {
     id: o.id,
     orderNo: o.order_no,
+    isTest: o.is_test,
     status: o.status,
     bakeDate: o.bake_day.date,
+    pickupFrom: o.pickup_from,
+    pickupTo: o.pickup_to,
     customerName: o.customer.name,
     customerPhone: o.customer.phone_e164,
     collectorName: o.collector_name,
@@ -108,7 +114,6 @@ function mapOrder(o: any): AdminOrderRow {
     remarks: o.remarks,
     bagCount: o.bag_count,
     labelsPrintedAt: o.labels_printed_at,
-    readySms: sms ? { status: sms.status, error: sms.error, sentAt: sms.sent_at } : null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     items: (o.order_item ?? []).map((i: any) => ({
       productName: i.product_name_snapshot,
@@ -125,6 +130,8 @@ export interface OrderFilter {
   bakeDayId?: string;
   status?: string;
   q?: string;
+  /** true: only test orders; false: only real ones; left out: both */
+  test?: boolean;
   limit?: number;
 }
 
@@ -133,13 +140,15 @@ export async function listOrders(f: OrderFilter): Promise<AdminOrderRow[]> {
   let query = db().from("orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(f.limit ?? 200);
   if (f.bakeDayId) query = query.eq("bake_day_id", f.bakeDayId);
   if (f.status === "paid_all") query = query.in("status", [...PAID_STATUSES]);
-  else if (f.status === "to_collect") query = query.in("status", ["paid", "paid_overbooked", "in_production", "ready"]);
+  else if (f.status === "to_collect") query = query.in("status", ["paid", "paid_overbooked", "in_production"]);
   else if (f.status) query = query.eq("status", f.status);
+
+  if (f.test !== undefined) query = query.eq("is_test", f.test);
 
   const q = f.q?.trim();
   if (q) {
     const digits = q.replace(/\D/g, "");
-    if (/^snt/i.test(q) || /^\d{1,5}$/.test(q) || /^\d{4}-\d+$/.test(q)) {
+    if (/^(snt|test-)/i.test(q) || /^\d{1,5}$/.test(q) || /^\d{4}-\d+$/.test(q)) {
       query = query.ilike("order_no", `%${q.replace(/[%_]/g, "")}%`);
     } else if (digits.length >= 6) {
       // match the last digits of the phone, however it was typed
@@ -153,12 +162,19 @@ export async function listOrders(f: OrderFilter): Promise<AdminOrderRow[]> {
   return (data ?? []).map(mapOrder);
 }
 
+/** How many test orders exist, so staff are reminded to clear them. */
+export async function countTestOrders(): Promise<number> {
+  const { count, error } = await db().from("orders").select("id", { count: "exact", head: true }).eq("is_test", true);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function getAdminOrder(orderNo: string) {
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
-        "hold_expires_at, collector_name, collector_phone, remarks, bag_count, labels_printed_at, " +
+      "id, order_no, is_test, status, total_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
+        "hold_expires_at, collector_name, collector_phone, remarks, pickup_from, pickup_to, bag_count, labels_printed_at, " +
         "customer!inner (id, name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
         "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents), " +
         "payment (provider_ref, amount_cents, method, status, created_at), " +

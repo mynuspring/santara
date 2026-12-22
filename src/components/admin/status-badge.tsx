@@ -5,6 +5,7 @@ const LABELS: Record<string, [string, string]> = {
   paid: ["Paid", "bg-leaf-soft text-leaf"],
   paid_overbooked: ["Paid, overbooked", "bg-danger-soft text-danger"],
   in_production: ["Preparing", "bg-[#f2e2d3] text-primary"],
+  // Only in the history of older orders.
   ready: ["Ready to pick up", "bg-[#dfeaf5] text-[#1f4e79]"],
   completed: ["Collected", "bg-ink/10 text-ink"],
   expired: ["Expired", "bg-ink/5 text-muted"],
@@ -25,4 +26,13 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function statusLabel(status: string): string {
   return LABELS[status]?.[0] ?? status;
+}
+
+/** Marks an order placed by the owner without paying. */
+export function TestBadge() {
+  return (
+    <span className="inline-block whitespace-nowrap rounded-full border border-dashed border-ink px-2 py-0.5 text-xs font-bold uppercase tracking-wider">
+      Test
+    </span>
+  );
 }

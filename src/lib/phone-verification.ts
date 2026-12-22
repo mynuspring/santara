@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { db } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
-import { customerChannel, getSender, type Channel } from "@/lib/messaging";
+import { codeChannel, getSender, type Channel } from "@/lib/messaging";
 import { phoneCode } from "@/lib/messaging/templates";
 import { CODE_LENGTH, phoneCheckRequired } from "@/lib/phone-code";
 import { hashToken, newViewToken, tokenMatches } from "@/lib/tokens";
@@ -14,7 +14,7 @@ export const PHONE_COOKIE_DAYS = 30;
 /** How codes are sent when customers must confirm their number, or null when they need not. */
 export function phoneCheckChannel(): Channel | null {
   if (env.phoneVerification() !== "on") return null;
-  const channel = customerChannel("phone_code");
+  const channel = codeChannel();
   const on = phoneCheckRequired({
     flag: env.phoneVerification(),
     sender: (channel && getSender(channel, "phone_code")?.name) ?? null,

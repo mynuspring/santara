@@ -1,9 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/supabase/auth";
 import { db } from "@/lib/supabase/server";
-
-export type StaffRole = "owner" | "staff";
+import type { StaffRole } from "@/lib/roles";
 
 export interface Staff {
   id: string;
@@ -15,8 +15,9 @@ export interface Staff {
 /**
  * The signed-in staff member, or null. A Supabase Auth user only counts as staff
  * when their email is in staff_user and active. The first sign-in links the two.
+ * Looked up once per request, however many times it is called.
  */
-export async function getStaff(): Promise<Staff | null> {
+export const getStaff = cache(async (): Promise<Staff | null> => {
   let email: string | undefined;
   let authId: string | undefined;
   try {
@@ -39,9 +40,12 @@ export async function getStaff(): Promise<Staff | null> {
     await db().from("staff_user").update({ auth_user_id: authId }).eq("id", row.id);
   }
   return { id: row.id, name: row.name, email: row.email, role: row.role };
-}
+});
 
-/** Use at the top of every admin page and action. Redirects to sign-in when not allowed. */
+/**
+ * Use at the top of every admin page and action, not only the layout: a browser can ask for
+ * a page without its layout. Redirects to sign-in when not allowed.
+ */
 export async function requireStaff(roles: StaffRole[] = ["owner", "staff"]): Promise<Staff> {
   const staff = await getStaff();
   if (!staff) redirect("/admin/login");

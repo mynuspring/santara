@@ -4,8 +4,8 @@ export const CODE_LENGTH = 6;
 export const CODE_MINUTES = 10;
 
 /**
- * The code text. Same Malaysian rules as readySmsText(): starts with "RM0", names the
- * brand, no links or phone numbers. The code comes early so it shows in the phone's preview.
+ * The code text. Malaysian networks want business texts to start with "RM0" and name the
+ * brand, and block links and phone numbers. The code comes early so it shows in the phone's preview.
  */
 export function codeSmsText(code: string): string {
   return `RM0 Santara Bakehouse: ${code} is your code to confirm your order. It works for ${CODE_MINUTES} minutes. Do not share it with anyone.`;

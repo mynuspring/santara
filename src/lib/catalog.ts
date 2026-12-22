@@ -1,11 +1,12 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
-import type { CatalogProduct, Size } from "@/lib/pricing";
+import { CATEGORIES, type CatalogProduct, type Category, type Size } from "@/lib/pricing";
 import { todayMY } from "@/lib/time";
 
 interface ProductRow {
   id: string;
   slug: string;
+  category?: Category;
   name: string;
   short_desc: string;
   description: string;
@@ -34,12 +35,15 @@ interface ProductRow {
   }[];
 }
 
+const sectionIndex = (c: Category) => CATEGORIES.findIndex((x) => x.key === c);
+
 /** Active products with their active variants and options, in menu order. */
 export async function loadCatalog(): Promise<CatalogProduct[]> {
   const { data, error } = await db()
     .from("product")
     .select(
-      "id, slug, name, short_desc, description, ingredients, allergens, image_url, available_from, available_until, sort, " +
+      // * and not a list, so the shop keeps working until the category column exists
+      "*, " +
         "product_variant (id, size, label, price_cents, capacity_units, cut_options, is_active, sort), " +
         "product_option (code, label, description, price_delta_cents, sort)",
     )
@@ -53,6 +57,7 @@ export async function loadCatalog(): Promise<CatalogProduct[]> {
     .map((p) => ({
       id: p.id,
       slug: p.slug,
+      category: p.category ?? "fresh",
       name: p.name,
       shortDesc: p.short_desc,
       description: p.description,
@@ -79,5 +84,6 @@ export async function loadCatalog(): Promise<CatalogProduct[]> {
           priceDeltaCents: o.price_delta_cents,
         })),
     }))
-    .filter((p) => p.variants.length > 0);
+    .filter((p) => p.variants.length > 0)
+    .sort((a, b) => sectionIndex(a.category) - sectionIndex(b.category));
 }

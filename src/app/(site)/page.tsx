@@ -2,10 +2,10 @@ import Link from "next/link";
 import { loadCatalog } from "@/lib/catalog";
 import { listBakeDays, type BakeDay } from "@/lib/bake-days";
 import type { CatalogProduct } from "@/lib/pricing";
-import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
 import { ProductArt } from "@/components/product-art";
+import { FlavourArt, type Flavour } from "@/components/flavour-art";
 import { btn, cx } from "@/components/ui/styles";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,14 @@ function availability(d: BakeDay): { label: string; dot: string } {
   if (pct <= 0.5) return { label: "Filling up", dot: "bg-accent" };
   return { label: "Available", dot: "bg-leaf" };
 }
+
+/** Ingredients, not items: the menu and prices live on /order, after a bake day is picked. */
+const FLAVOURS: { key: Flavour; name: string; body: string }[] = [
+  { key: "banana", name: "Banana", body: "Ripe, soft and sweet. It is where our loaves begin." },
+  { key: "pandan", name: "Pandan", body: "The green leaf that scents so many Malaysian kitchens." },
+  { key: "cempedak", name: "Cempedak", body: "Jackfruit's bolder cousin: golden, honeyed and impossible to ignore." },
+  { key: "gula-melaka", name: "Gula melaka", body: "Dark palm sugar with a smoky, caramel depth." },
+];
 
 const FAQ_TEASER: [string, string][] = [
   ["Do you deliver?", "No, we're pick-up only. If you can't come, book your own Lalamove or Grab and give the rider your order number."],
@@ -52,112 +60,99 @@ export default async function Home() {
             className="rise mt-6 text-[44px] leading-[1.04] sm:text-[58px] lg:text-[72px]"
             style={{ ["--d" as string]: "80ms" }}
           >
-            Banana cake, <em>baked</em> the morning you collect it.
+            Banana loaves, <em>baked</em> the morning you collect them.
           </h1>
           <p className="rise mt-7 max-w-md text-[17px] leading-relaxed text-muted" style={{ ["--d" as string]: "160ms" }}>
-            Choose a bake day, pick your cakes and pay online. Collect from Jalan Balai Polis, Friday to Sunday,
-            or send your own rider.
+            Santara is a bakehouse on Jalan Balai Polis, baking with the flavours Malaysia calls home.
+            Every loaf is made for the person who ordered it.
           </p>
           <div className="rise mt-9 flex flex-wrap items-center gap-6" style={{ ["--d" as string]: "240ms" }}>
             <Link href="/order" className={cx(btn.base, btn.primary, "min-h-12 px-8")}>
               Choose your bake day
             </Link>
-            <Link href="/#menu" className="text-[15px] font-medium underline decoration-line underline-offset-[6px] hover:decoration-ink">
-              See the menu
+            <Link href="/#story" className="text-[15px] font-medium underline decoration-line underline-offset-[6px] hover:decoration-ink">
+              Read our story
             </Link>
           </div>
         </div>
 
         <div className="rise lg:col-span-5" style={{ ["--d" as string]: "200ms" }}>
           <div className="overflow-hidden rounded-[20px]">
-            <ProductArt slug="classic-banana" imageUrl={products[0]?.imageUrl} className="aspect-[4/5] h-full w-full object-cover" />
+            <ProductArt slug={products[0]?.slug ?? "banana-butter-loaf"} imageUrl={products[0]?.imageUrl} className="aspect-[4/5] h-full w-full object-cover" />
           </div>
         </div>
       </section>
 
-      {/* ---------- Next bake days ---------- */}
-      <section className={wrap} aria-labelledby="days-heading">
-        <div className="grid gap-6 border-t border-line pt-8 lg:grid-cols-12">
-          <div className="lg:col-span-3">
-            <h2 id="days-heading" className="eyebrow !font-sans">
-              Next bake days
-            </h2>
+      {/* ---------- Our story ---------- */}
+      <section id="story" className="scroll-mt-16 lg:scroll-mt-20 bg-ink text-bg" aria-labelledby="story-heading">
+        <div className={cx(wrap, "grid gap-10 py-24 lg:grid-cols-12 lg:gap-16 lg:py-36")}>
+          <h2 id="story-heading" className="text-4xl leading-[1.08] lg:col-span-7 lg:text-[60px]">
+            Familiar flavours, given the time they deserve.
+          </h2>
+          <div className="space-y-5 text-[17px] leading-relaxed text-bg/80 lg:col-span-5 lg:pt-3">
+            <p>
+              Some tastes need no introduction here. Banana cake at tea time. The smell of pandan from the kitchen.
+              Gula melaka, melting slowly.
+            </p>
+            <p>
+              We bake them into loaves, buns and small treats, then keep the rest simple. You choose the day. We bake your
+              loaf that morning. You take it home fresh.
+            </p>
           </div>
-          {openDays.length === 0 ? (
-            <p className="text-muted lg:col-span-9">New bake days open soon. Check back shortly.</p>
-          ) : (
-            <ul className="grid gap-6 sm:grid-cols-3 lg:col-span-9">
-              {openDays.map((d) => {
-                const a = availability(d);
-                return (
-                  <li key={d.id}>
-                    <Link href="/order" className="group block">
-                      <p className="font-display text-2xl group-hover:text-primary">{formatBakeDate(d.date)}</p>
-                      <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
-                        <span className={cx("size-1.5 rounded-full", a.dot)} aria-hidden="true" />
-                        {a.label} · order by {formatDateTime(d.cutoffAt)}
-                      </p>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
         </div>
       </section>
 
-      {/* ---------- Menu ---------- */}
-      <section id="menu" className={cx(wrap, "scroll-mt-24 py-24 lg:py-32")}>
-        <SectionHead
-          eyebrow="The menu"
-          title="Banana cake, done properly"
-          body="Full box 8 x 8 in, half box 4 x 8 in. Cut how you like."
-        />
-        {products.length === 0 ? (
-          <p className="mt-12 text-muted">The menu is being updated. Please check back soon.</p>
-        ) : (
-          <ul className="mt-14 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((p) => (
-              <li key={p.id} className="group">
-                <Link href="/order" className="block">
-                  <div className="overflow-hidden rounded-[16px]">
-                    <ProductArt
-                      slug={p.slug}
-                      imageUrl={p.imageUrl}
-                      className="aspect-[4/5] h-auto w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-                    />
-                  </div>
-                  <h3 className="mt-6 text-[26px] leading-tight">{p.name}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">{p.shortDesc}</p>
-                </Link>
-                <dl className="mt-5 divide-y divide-line border-y border-line text-sm">
-                  {p.variants.map((v) => (
-                    <div key={v.id} className="flex justify-between py-2.5">
-                      <dt className="text-muted">{v.label}</dt>
-                      <dd className="tabular-nums">{formatRM(v.priceCents)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {p.allergens.length > 0 && <p className="mt-3 text-xs text-muted">Contains {p.allergens.join(", ")}</p>}
-              </li>
+      {/* ---------- Flavours ---------- */}
+      <section className={cx(wrap, "py-24 lg:py-32")} aria-labelledby="flavours-heading">
+        <h2 id="flavours-heading" className="max-w-2xl text-4xl leading-[1.1] lg:text-5xl">
+          What our kitchen smells like
+        </h2>
+        <ul className="mt-12 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
+          {FLAVOURS.map((f) => (
+            <li key={f.key}>
+              <FlavourArt flavour={f.key} className="aspect-[4/3] w-full rounded-[16px] sm:aspect-[3/4]" />
+              <h3 className="mt-5 text-[26px] leading-tight">{f.name}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">{f.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* ---------- Why baked to order ---------- */}
+      <section className={cx(wrap, "grid gap-12 pb-24 lg:grid-cols-12 lg:gap-16 lg:pb-32 lg:pt-0")}>
+        <div className="lg:col-span-5">
+          <div className="overflow-hidden rounded-[20px]">
+            <ProductArt slug="chocolate-banana-loaf" className="aspect-square h-auto w-full object-cover" />
+          </div>
+        </div>
+        <div className="self-center lg:col-span-7">
+          <p className="eyebrow">Why baked to order</p>
+          <h2 className="mt-4 text-4xl leading-[1.1] lg:text-5xl">
+            Nothing waits on a shelf. <em>It waits for you.</em>
+          </h2>
+          <dl className="mt-10 divide-y divide-line border-y border-line">
+            {[
+              ["Baked on your day", "Your fresh bakes go in the oven on the bake day you choose, not days before."],
+              ["Small, capped batches", "We limit how much we bake each day so every loaf gets the same care."],
+              ["Ready when you arrive", "Boxed and labelled with your order number for a quick hand-over."],
+            ].map(([t, b]) => (
+              <div key={t} className="grid gap-1 py-5 sm:grid-cols-[200px_1fr] sm:gap-6">
+                <dt className="font-medium">{t}</dt>
+                <dd className="text-muted">{b}</dd>
+              </div>
             ))}
-          </ul>
-        )}
-        <div className="mt-16 text-center">
-          <Link href="/order" className={cx(btn.base, btn.secondary, "min-h-12 px-8")}>
-            Start an order
-          </Link>
+          </dl>
         </div>
       </section>
 
       {/* ---------- How it works ---------- */}
       <section id="how" className="scroll-mt-24 bg-surface py-24 lg:py-32">
         <div className={wrap}>
-          <SectionHead eyebrow="How it works" title="Three steps to a fresh box" />
+          <SectionHead eyebrow="How it works" title="Three steps to a fresh loaf" />
           <ol className="mt-14 grid gap-12 sm:grid-cols-3">
             {[
               ["Pick a bake day", "We bake Fridays, Saturdays and Sundays. Orders close at 11:59pm the night before."],
-              ["Choose your cakes", "Full or half boxes, cut how you like. Pay securely by FPX, card or e-wallet."],
+              ["Choose your bakes", "Once you pick a day, the full menu opens. Pay securely by FPX, card or e-wallet."],
               ["Collect it fresh", `From ${OUTLET.name}, 10am to 5pm on your bake day. Riders welcome.`],
             ].map(([title, body], i) => (
               <li key={title} className="border-t border-ink/80 pt-6">
@@ -169,33 +164,6 @@ export default async function Home() {
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      {/* ---------- Why baked to order ---------- */}
-      <section className={cx(wrap, "grid gap-12 py-24 lg:grid-cols-12 lg:gap-16 lg:py-32")}>
-        <div className="lg:col-span-5">
-          <div className="overflow-hidden rounded-[20px]">
-            <ProductArt slug="chocolate-banana" className="aspect-square h-auto w-full object-cover" />
-          </div>
-        </div>
-        <div className="self-center lg:col-span-7">
-          <p className="eyebrow">Why baked to order</p>
-          <h2 className="mt-4 text-4xl leading-[1.1] lg:text-5xl">
-            Nothing waits on a shelf. <em>It waits for you.</em>
-          </h2>
-          <dl className="mt-10 divide-y divide-line border-y border-line">
-            {[
-              ["Baked on your day", "Your cakes go in the oven on the bake day you choose, not days before."],
-              ["Small, capped batches", "We limit how much we bake each day so every loaf gets the same care."],
-              ["Ready when you arrive", "Boxed and labelled with your order number for a quick hand-over."],
-            ].map(([t, b]) => (
-              <div key={t} className="grid gap-1 py-5 sm:grid-cols-[200px_1fr] sm:gap-6">
-                <dt className="font-medium">{t}</dt>
-                <dd className="text-muted">{b}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
       </section>
 
@@ -245,8 +213,39 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* ---------- Next bake days ---------- */}
+      <section className={cx(wrap, "pb-4")} aria-labelledby="days-heading">
+        <div className="grid gap-6 border-t border-line pt-8 lg:grid-cols-12">
+          <div className="lg:col-span-3">
+            <h2 id="days-heading" className="eyebrow !font-sans">
+              Next bake days
+            </h2>
+          </div>
+          {openDays.length === 0 ? (
+            <p className="text-muted lg:col-span-9">New bake days open soon. Check back shortly.</p>
+          ) : (
+            <ul className="grid gap-6 sm:grid-cols-3 lg:col-span-9">
+              {openDays.map((d) => {
+                const a = availability(d);
+                return (
+                  <li key={d.id}>
+                    <Link href="/order" className="group block">
+                      <p className="font-display text-2xl group-hover:text-primary">{formatBakeDate(d.date)}</p>
+                      <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
+                        <span className={cx("size-1.5 rounded-full", a.dot)} aria-hidden="true" />
+                        {a.label} · order by {formatDateTime(d.cutoffAt)}
+                      </p>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+
       {/* ---------- Closing ---------- */}
-      <section className={cx(wrap, "border-t border-line py-24 text-center lg:py-32")}>
+      <section className={cx(wrap, "py-24 text-center lg:py-32")}>
         <h2 className="mx-auto max-w-2xl text-4xl leading-[1.1] lg:text-[56px]">
           Your next bake day is <em>waiting.</em>
         </h2>

@@ -3,7 +3,7 @@
 Ordering website for Santara Bakehouse banana cakes. Customers pick a bake day, build a bag of cakes, pay through HitPay and collect from the outlet.
 
 - **Pick-up only** at 17 Ground Floor, Jalan Balai Polis, 50000 Kuala Lumpur, Friday to Sunday, 10am to 5pm. No delivery. Customers may send their own Lalamove or Grab rider with the order number.
-- **Bake days** default to Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: full box = 2, half box = 1).
+- **Bake days** default to Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: fresh bake = 2, half loaf = 1, spreads and snacks = 0).
 - **Orders close at 11:59pm MYT the day before** each bake day.
 
 Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, HitPay hosted checkout, Vercel.
@@ -13,7 +13,7 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, H
 | Area | Where |
 | --- | --- |
 | Database schema, capacity and payment rules | `supabase/migrations/` |
-| Sample menu and the next 6 bake days | `supabase/seed.sql` |
+| Menu and the next 6 bake days | `supabase/seed.sql` |
 | Database tests (capacity, cut-off, idempotent payment) | `supabase/tests/capacity.sql` |
 | Pricing (pure, shared by server and browser) | `src/lib/pricing.ts` |
 | Order creation, capacity hold, HitPay request | `src/lib/orders.ts`, `POST /api/orders` |
@@ -23,17 +23,25 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, H
 
 ### Admin (Phase 2)
 
-Staff use `/admin`, signing in with a one-time email link.
+Staff use `/admin`, signing in with an email and password. A one-time email link also works.
 
 | Screen | What it does |
 | --- | --- |
 | `/admin` | Next bake days: cakes sold against capacity, paid and unpaid orders, revenue; alerts for overbooked orders and failed messages |
-| `/admin/collect` | Pick-up day: every paid order for one bake day in four steps (to label, preparing, ready to pick up, collected). Search by order number (e.g. `0042`), phone or name |
+| `/admin/collect` | Pick-up day: every paid order for one bake day in three steps (new, preparing, collected), in pick-up time order. Tick many orders to mark them collected together. Search by order number (e.g. `0042`), phone or name |
 | `/admin/bake-days/[id]/labels` | Bag labels, one per collection bag, printed together on A4 sticker sheets (10 per page, 99.1 × 57 mm) or a 100 × 150 mm label printer |
 | `/admin/orders` | All orders with filters by day, status and search; order page with items, customer, collector, payments, messages, history, notes and status changes |
+| `/admin/test-orders` | Owner only: place an order without paying, to try the whole flow, and delete test orders afterwards |
 | `/admin/customers` | Customers with paid orders, total spent and last purchase; search by name, phone or email. Each customer page shows their full purchase history |
 | `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
 | `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
+| `/admin/users` | Owner only: add users with a password and role, change a role, set a new password, turn access off |
+| `/admin/account` | Everyone: change your own password |
+
+There are two roles, defined in `src/lib/roles.ts`:
+
+- **Owner** (`owner`): everything.
+- **Order processing** (`staff` in the database): dashboard without revenue, pick-up day, orders, baking lists and bag labels.
 
 Every staff change is written to `order_event` and `audit_log`. Only the owner can cancel an order or confirm an overbooked one; refunds are done in the HitPay dashboard for now.
 
@@ -50,12 +58,22 @@ Expired holds stop counting towards capacity on their own; the cron job only tid
 
 ## From order to collection
 
-1. **To label.** Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, cakes and a QR code that opens the order for signed-in staff. Only orders without a label are included, so late orders print on their own.
-2. **Preparing.** "Labels are on the bags" moves those orders on.
-3. **Ready to pick up.** Tick the packed bags and mark them ready. Each customer (the person who ordered) is messaged once. Any order whose message did not go out is listed with a "Send message" button and a WhatsApp link.
-4. **Collected.** Scan the label or search the number, then "Mark collected".
+1. **New.** The customer chooses a day and a one-hour pick-up time within its pick-up hours (there is no limit per hour). Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels. Each has the order number, name, items, pick-up time and a QR code that opens the order for signed-in staff. Only orders without a label are included, so late orders print on their own.
+2. **Preparing.** Printing the labels moves those orders here by itself. Browsers don't report a cancelled print window, so a cancelled print counts too; print again from the same page or with "Reprint labels".
+3. **Collected.** Tick the orders handed over, on `/admin/collect` or `/admin/orders`, and mark them collected together. Or scan a label and mark that one. "Undo collected" returns an order to Preparing.
+
+No message is sent to customers at these steps.
 
 The customer's order page shows the same steps. In the database, "preparing" is the `in_production` status and "collected" is `completed`.
+
+## Test orders
+
+The owner can go through the whole flow without paying: `/admin/test-orders` > Place a test order. It uses the customer's order steps and server checks, but the order is created already paid and HitPay is never called. It then moves through Pick-up day like any other order.
+
+- Only a signed-in owner can do this. The public `POST /api/orders` has no option for it.
+- Test orders have `TEST-` numbers and `is_test = true`. They are left out of revenue, capacity, the customer list and the baking list, and bag labels say TEST.
+- Messages go to the phone number typed in, exactly as for a real order.
+- "Delete all test orders" removes them and their test customers. It cannot touch a real order.
 
 ## Setup
 
@@ -78,8 +96,8 @@ See `.env.example`. On Vercel, add them under Project Settings > Environment Var
 | `HITPAY_API_KEY` | HitPay > Developers > API keys |
 | `HITPAY_WEBHOOK_SALT` | Salt of the webhook endpoint (HitPay > Developers > Webhooks) |
 | `MESSAGING_PROVIDER` | WhatsApp: `console` only logs, `strive` sends |
-| `STRIVE_FLOW_PHONE_CODE`, `STRIVE_FLOW_ORDER_READY`, `STRIVE_FLOW_ORDER_CONFIRMED` | Secret key of the Strive flow for each message. See [WhatsApp](#whatsapp) |
-| `SMS_PROVIDER` | Empty until SMS is set up (staff see that nothing was sent). `twilio` sends, `console` only logs |
+| `STRIVE_FLOW_PHONE_CODE`, `STRIVE_FLOW_ORDER_CONFIRMED` | Secret key of the Strive flow for each message. See [WhatsApp](#whatsapp) |
+| `SMS_PROVIDER` | Empty until SMS is needed. `twilio` sends, `console` only logs |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET` | Twilio credentials. `TWILIO_AUTH_TOKEN` works instead of the key and secret |
 | `TWILIO_FROM` | Messaging Service SID (`MG...`), number or registered sender name |
 | `PHONE_VERIFICATION` | `on` makes customers confirm their mobile number with a code before paying. Empty = off |
@@ -101,14 +119,15 @@ All tables have Row Level Security on with no policies, so the browser cannot re
 
 1. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase > Project Settings > API keys, the publishable or anon key).
 2. In Supabase > Authentication > URL Configuration, set the Site URL to your site and add `https://<your-site>/admin/auth/callback` to the redirect URLs.
-3. Add each staff member in the SQL editor. Only these emails can sign in:
+3. Add the first owner in the SQL editor, then sign in with the email link and set a password under **My account**:
 
 ```sql
 insert into staff_user (email, name, role) values ('owner@example.com', 'Owner name', 'owner');
-insert into staff_user (email, name, role) values ('staff@example.com', 'Staff name', 'staff');
 ```
 
-To remove access: `update staff_user set is_active = false where email = '...';`
+Add everyone else at `/admin/users`. The owner chooses each password and passes it on; no email is sent. Setting a new password signs that user out everywhere, and turning access off works on their next click. After 10 wrong passwords an account has to wait 15 minutes, though the email link still works.
+
+Every admin page and action must call `requireStaff()` itself, with `["owner"]` when it is owner only. The layout check alone is not enough.
 
 Supabase's built-in email sender is rate-limited to a few emails an hour, which is fine for a handful of staff. Add your own SMTP under Authentication > Emails if you need more.
 
@@ -135,7 +154,11 @@ Defaults live in the `setting` table (`default_capacity_units`, `cutoff_days_bef
 
 ### Menu
 
-The seeded menu is a **placeholder** (names and prices to be confirmed). Edit `product`, `product_variant` and `product_option` in Supabase, or change `supabase/seed.sql` and re-run it (it upserts by slug). Prices are in sen: RM 68.00 = `6800`. Price changes never alter existing orders, which keep a snapshot.
+The menu has three sections: Freshly Baked, Spreads, and Cookies & Snacks. Change items, prices and photos in `/admin/products`. `supabase/seed.sql` only adds items that are missing, so re-running it never overwrites admin changes.
+
+Each item is sold as a half and/or full size, or in one size (a bottle, a box, 3 pieces). Only Freshly Baked items use the day's capacity: 2 units each, 1 for a half loaf. Spreads and snacks use none.
+
+Prices are in sen: RM 38.90 = `3890`. Price changes never alter existing orders, which keep a snapshot.
 
 ### WhatsApp
 
@@ -144,10 +167,9 @@ The seeded menu is a **placeholder** (names and prices to be confirmed). Edit `p
 | Message | Variable for the flow's key | Template category | Values for the flow |
 | --- | --- | --- | --- |
 | Checkout code | `STRIVE_FLOW_PHONE_CODE` | Authentication | `{{santara_code}}` |
-| Ready to pick up | `STRIVE_FLOW_ORDER_READY` | Utility | `{{santara_name}}`, `{{santara_order_no}}`, `{{santara_when}}`, `{{santara_pickup_hours}}` |
 | Order confirmed | `STRIVE_FLOW_ORDER_CONFIRMED` | Utility | `{{santara_name}}`, `{{santara_order_no}}`, `{{santara_bake_date}}`, `{{santara_pickup_hours}}`, `{{santara_items}}`, `{{santara_total}}`, `{{santara_status_url}}`, `{{santara_outlet_address}}` |
 
-- Messages switch over one at a time: without its key, a checkout code or "ready" message goes by SMS if that is set up, and an order confirmation is only logged.
+- Messages switch over one at a time: without its key, a checkout code goes by SMS if that is set up, and an order confirmation is only logged.
 - **Test the checkout code with a real phone before turning on phone confirmation.** Strive's guide does not say whether its "Send WA API" step can fill in the code of an Authentication template (WhatsApp needs it in both the message and the "Copy code" button).
 - Use a separate flow for each message, with only the Santara WhatsApp number selected: Strive sends once per selected number.
 - Strive only confirms that a flow started. "Sent" in the admin panel therefore means handed to Strive; delivery and failures (for example, a number without WhatsApp) show in Strive.
@@ -155,13 +177,13 @@ The seeded menu is a **placeholder** (names and prices to be confirmed). Edit `p
 
 ### SMS
 
-SMS is used for checkout codes and "ready to pick up" when WhatsApp is not set up for them. It goes through `src/lib/messaging/`; to use a provider other than Twilio, add a sender there. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand, so keep to that when editing `readySmsText()` in `src/lib/pickup.ts`. It is kept to 160 characters so it is charged as one message. Failed "ready" messages are never retried by the nightly cron job; staff resend them from the board.
+SMS is only used for checkout codes, when WhatsApp is not set up for them. It goes through `src/lib/messaging/`; to use a provider other than Twilio, add a sender there. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand, so keep to that when editing `codeSmsText()` in `src/lib/phone-code.ts`.
 
 ### Phone confirmation at checkout
 
 With `PHONE_VERIFICATION=on`, pressing "Pay" sends a 6-digit code to the customer's number by WhatsApp, or by SMS if WhatsApp is not set up for codes, and `POST /api/orders` refuses the order until the code is entered. The check comes before any cakes are held. A confirmed number is remembered in that browser for 30 days, so regular customers are not asked every time.
 
-- **Turning it on:** apply `20261222000009_phone_verification.sql`, set up WhatsApp or SMS and check a real code arrives, then set the variable and redeploy.
+- **Turning it on:** apply `20261223000002_phone_verification.sql`, set up WhatsApp or SMS and check a real code arrives, then set the variable and redeploy.
 - **Turning it off** (for example if Strive or the SMS provider has an outage): clear the variable and redeploy. While it is on, an outage stops new customers from ordering.
 - If neither is configured, or on the live site SMS is only `console`, the setting is ignored so that customers are never locked out.
 - Limits: a code lasts 10 minutes and allows 5 tries. One code a minute and 5 an hour per number, 30 an hour per internet address, 300 an hour in total. They are in `start_phone_verification()`. Also limit which countries can be texted in the provider's settings, so nobody can run up the bill with foreign numbers.

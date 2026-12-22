@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { listAdminBakeDays } from "@/lib/admin-data";
+import { countTestOrders, listAdminBakeDays } from "@/lib/admin-data";
+import { requireStaff } from "@/lib/staff";
 import { db } from "@/lib/supabase/server";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, todayMY } from "@/lib/time";
@@ -8,13 +9,15 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { card, cx } from "@/components/ui/styles";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const isOwner = (await requireStaff()).role === "owner";
   const { denied } = await searchParams;
   const today = todayMY();
   const days = (await listAdminBakeDays(today)).slice(0, 8);
 
-  const [{ count: overbooked }, { count: failedMessages }] = await Promise.all([
+  const [{ count: overbooked }, { count: failedMessages }, testOrders] = await Promise.all([
     db().from("orders").select("id", { count: "exact", head: true }).eq("status", "paid_overbooked"),
     db().from("notification").select("id", { count: "exact", head: true }).eq("status", "failed"),
+    countTestOrders(),
   ]);
 
   return (
@@ -38,17 +41,29 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
           {(failedMessages ?? 0) > 0 && (
             <li className="rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
-              {failedMessages} customer {failedMessages === 1 ? "message" : "messages"} could not be sent. &ldquo;Ready&rdquo; messages can be sent again from{" "}
-              <Link href="/admin/collect" className="font-bold underline">Pick-up day</Link>.
+              {failedMessages} customer {failedMessages === 1 ? "message" : "messages"} could not be sent.
             </li>
           )}
         </ul>
       ) : null}
 
+      {testOrders > 0 && (
+        <p className="mt-4 rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
+          {testOrders} test {testOrders === 1 ? "order is" : "orders are"} still here. The figures below leave{" "}
+          {testOrders === 1 ? "it" : "them"} out.{" "}
+          {isOwner && (
+            <Link href="/admin/test-orders" className="font-bold underline">
+              See test orders
+            </Link>
+          )}
+        </p>
+      )}
+
       <h2 className="mt-8 text-xl">Upcoming bake days</h2>
       {days.length === 0 ? (
         <p className="mt-2 text-muted">
-          No upcoming bake days. <Link href="/admin/bake-days" className="font-bold text-primary underline">Add some</Link>.
+          No upcoming bake days.{" "}
+          {isOwner && <Link href="/admin/bake-days" className="font-bold text-primary underline">Add some</Link>}
         </p>
       ) : (
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -78,8 +93,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <dd className="text-right font-bold text-ink">{d.paidOrders}</dd>
                   <dt>Awaiting payment</dt>
                   <dd className="text-right font-bold text-ink">{d.pendingOrders}</dd>
-                  <dt>Revenue</dt>
-                  <dd className="text-right font-bold text-ink">{formatRM(d.revenueCents)}</dd>
+                  {isOwner && (
+                    <>
+                      <dt>Revenue</dt>
+                      <dd className="text-right font-bold text-ink">{formatRM(d.revenueCents)}</dd>
+                    </>
+                  )}
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-x-3 text-sm font-bold text-primary">
                   <Link href={`/admin/bake-days/${d.id}/production`} className="underline">

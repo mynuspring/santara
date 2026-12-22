@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { deleteProduct, saveProduct } from "@/app/admin/(panel)/products/actions";
-import type { AdminProduct } from "@/lib/admin-products";
+import type { AdminProduct, AdminSize } from "@/lib/admin-products";
+import { CATEGORIES } from "@/lib/pricing";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
 const OPTION_ROWS = 8;
@@ -17,6 +18,7 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
   const [state, action, pending] = useActionState(saveProduct, null);
   const full = product?.variants.find((v) => v.size === "full");
   const half = product?.variants.find((v) => v.size === "half");
+  const single = product?.variants.find((v) => v.size === "single");
   const [optionCount, setOptionCount] = useState(Math.max(product?.options.length ?? 0, 1));
 
   return (
@@ -25,10 +27,18 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
 
       <div className="grid gap-6">
         <section className={cx(card, "grid gap-4 p-5")}>
-          <h2 className="text-lg">About the cake</h2>
+          <h2 className="text-lg">About the item</h2>
           <div>
             <label htmlFor="name" className={label}>Name</label>
             <input id="name" name="name" required maxLength={80} defaultValue={product?.name} className={input} />
+          </div>
+          <div>
+            <label htmlFor="category" className={label}>Menu section</label>
+            <select id="category" name="category" defaultValue={product?.category ?? "fresh"} className={input}>
+              {CATEGORIES.map((c) => (
+                <option key={c.key} value={c.key}>{c.title}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="shortDesc" className={label}>One-line description</label>
@@ -52,18 +62,19 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
 
         <section className={cx(card, "grid gap-4 p-5")}>
           <div>
-            <h2 className="text-lg">Box sizes and prices</h2>
-            <p className={hint}>A full box uses one cake of the day&apos;s capacity, a half box uses half.</p>
+            <h2 className="text-lg">Sizes and prices</h2>
+            <p className={hint}>In Freshly Baked, each item uses one cake of the day&apos;s capacity and a half size uses half. Spreads and snacks use none.</p>
           </div>
-          <SizeRow size="full" title="Full box" v={full} defaultLabel="Full box (8 x 8 in)" withCuts />
-          <SizeRow size="half" title="Half box" v={half} defaultLabel="Half box (4 x 8 in)" />
+          <SizeRow size="half" title="Half" v={half} defaultLabel="Half loaf" />
+          <SizeRow size="full" title="Full" v={full} defaultLabel="Full loaf" withCuts />
+          <SizeRow size="single" title="One size" v={single} defaultLabel="" note="For anything sold one way, such as a bottle, a box or 3 pieces. The label can be empty." />
         </section>
 
         <section className={cx(card, "grid gap-4 p-5")}>
           <div>
             <h2 className="text-lg">Choices (optional)</h2>
             <p className={hint}>
-              For example milk or dark chocolate. When a cake has choices, customers must pick one. Leave the name empty to
+              For example milk or dark chocolate. When an item has choices, customers must pick one. Leave the name empty to
               remove a choice.
             </p>
           </div>
@@ -118,7 +129,7 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
               <input id="availableUntil" name="availableUntil" type="date" defaultValue={product?.availableUntil ?? ""} className={input} />
             </div>
           </div>
-          <p className={hint}>Leave the dates empty for a cake that&apos;s always on the menu.</p>
+          <p className={hint}>Leave the dates empty for an item that&apos;s always on the menu.</p>
         </section>
 
         <section className={cx(card, "grid gap-3 p-5")}>
@@ -138,7 +149,7 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
 
         <div className="grid gap-2">
           <button type="submit" disabled={pending} className={cx(btn.base, btn.primary)}>
-            {pending ? "Saving…" : product ? "Save changes" : "Add cake"}
+            {pending ? "Saving…" : product ? "Save changes" : "Add item"}
           </button>
           {state && (
             <p role="status" className={cx("text-sm", state.ok ? "text-leaf" : "text-danger")}>
@@ -157,14 +168,16 @@ function SizeRow({
   v,
   defaultLabel,
   withCuts,
+  note,
 }: {
-  size: "full" | "half";
+  size: AdminSize;
   title: string;
   v: AdminProduct["variants"][number] | undefined;
   defaultLabel: string;
   withCuts?: boolean;
+  note?: string;
 }) {
-  const [on, setOn] = useState(v ? v.isActive : true);
+  const [on, setOn] = useState(v?.isActive ?? false);
   return (
     <fieldset className="grid gap-3 rounded-xl border border-line p-3">
       <legend className="px-1 text-sm font-bold">{title}</legend>
@@ -172,6 +185,7 @@ function SizeRow({
         <input type="checkbox" name={`${size}.enabled`} checked={on} onChange={(e) => setOn(e.target.checked)} className="size-4" />
         Sell this size
       </label>
+      {note && <p className="text-xs text-muted">{note}</p>}
       <div className={cx("grid gap-3 sm:grid-cols-[1fr_140px]", !on && "opacity-50")}>
         <label className="text-xs font-bold">
           Label
@@ -179,12 +193,12 @@ function SizeRow({
         </label>
         <label className="text-xs font-bold">
           Price (RM)
-          <input name={`${size}.price`} inputMode="decimal" defaultValue={rm(v?.priceCents)} placeholder="68.00" className={cx(input, "mt-1")} />
+          <input name={`${size}.price`} inputMode="decimal" defaultValue={rm(v?.priceCents)} placeholder="20.00" className={cx(input, "mt-1")} />
         </label>
         {withCuts && (
           <label className="text-xs font-bold sm:col-span-2">
             Cutting choices
-            <input name={`${size}.cuts`} defaultValue={(v?.cutOptions ?? ["16 pieces", "9 pieces", "Uncut"]).join(", ")} className={cx(input, "mt-1")} />
+            <input name={`${size}.cuts`} defaultValue={(v?.cutOptions ?? []).join(", ")} className={cx(input, "mt-1")} />
             <span className="mt-1 block font-normal text-muted">Separate with commas. Leave empty for no cutting choice.</span>
           </label>
         )}
@@ -200,7 +214,7 @@ export function DeleteProduct({ id, name }: { id: string; name: string }) {
     <div className="grid gap-2">
       {!confirm ? (
         <button type="button" onClick={() => setConfirm(true)} className="justify-self-start text-sm font-bold text-danger underline">
-          Delete this cake
+          Delete this item
         </button>
       ) : (
         <form action={action} className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm">

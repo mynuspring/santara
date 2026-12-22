@@ -1,4 +1,4 @@
--- Database tests for bag labels and bulk ready. Runs in a transaction and rolls back.
+-- Database tests for bag labels, bulk collected and pick-up times. Runs in a transaction and rolls back.
 begin;
 
 do $$
@@ -10,6 +10,8 @@ declare
   v_paid uuid;
   v_unpaid uuid;
   r jsonb;
+  v_order jsonb;
+  v_bad text;
   n int;
 begin
   insert into staff_user (email, name, role) values ('test-pickup@example.com', 'Test', 'staff') returning id into v_staff;
@@ -46,18 +48,31 @@ begin
   r := staff_set_bag_count(v_paid, 0, v_staff);
   assert not (r->>'ok')::boolean, 'zero bags refused';
 
-  -- Ready: each order is returned once, so nobody is messaged twice
-  select count(*) into n from staff_mark_orders_ready(v_ids, v_staff);
-  assert n = 2, 'two ready, got ' || n;
-  select count(*) into n from staff_mark_orders_ready(v_ids, v_staff);
-  assert n = 0, 'second press changes nothing';
-  assert (select status from orders where id = v_unpaid) = 'pending_payment', 'unpaid never ready';
+  -- Collected in bulk: paid orders only, and a second press changes nothing
+  n := staff_mark_orders_collected(v_ids, v_staff);
+  assert n = 2, 'two collected, got ' || n;
+  assert (select count(*) from orders where id = any (v_ids) and status = 'completed' and collected_at is not null) = 2;
+  assert (select status from orders where id = v_unpaid) = 'pending_payment', 'unpaid never collected';
+  assert staff_mark_orders_collected(v_ids, v_staff) = 0, 'second press changes nothing';
 
-  -- Reprinting a ready order's label does not move it back
-  perform staff_mark_labels_printed(array[v_paid], v_staff);
-  assert (select status from orders where id = v_paid) = 'ready', 'reprint keeps ready';
+  -- Undo returns to preparing; collected orders keep their bags and labels
   r := staff_set_bag_count(v_paid, 3, v_staff);
-  assert not (r->>'ok')::boolean, 'bags fixed once ready';
+  assert not (r->>'ok')::boolean, 'bags fixed once collected';
+  r := staff_set_order_status(v_paid, 'in_production', v_staff);
+  assert (select status = 'in_production' and collected_at is null from orders where id = v_paid), 'undo';
+
+  -- Pick-up times: whole hours inside the day's hours, copied onto the order
+  v_order := jsonb_build_object(
+    'bake_day_id', v_day, 'phone_e164', '+60123451009', 'name', 'Time Test', 'view_token_hash', 'h',
+    'subtotal_cents', 0, 'total_cents', 0, 'capacity_units', 1, 'items', '[]'::jsonb);
+  r := create_order(v_order || '{"pickup_from": "16:00"}');
+  assert (select pickup_from = '16:00' and pickup_to = '17:00' from orders where id = (r->>'order_id')::uuid), 'time saved: ' || r::text;
+  r := create_order(v_order);
+  assert (select pickup_from is null from orders where id = (r->>'order_id')::uuid), 'time optional in the database';
+  foreach v_bad in array array['09:00', '17:00', '10:30'] loop
+    r := create_order(v_order || jsonb_build_object('pickup_from', v_bad));
+    assert r->>'code' = 'SLOT_UNAVAILABLE', v_bad || ': ' || r::text;
+  end loop;
 
   raise notice 'All pick-up workflow tests passed';
 end $$;

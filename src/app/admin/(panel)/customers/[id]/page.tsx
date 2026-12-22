@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { card, cx } from "@/components/ui/styles";
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
+  await requireStaff(["owner"]);
   const c = await getCustomer((await params).id);
   if (!c) notFound();
   const s = c.summary;

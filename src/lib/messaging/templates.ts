@@ -1,6 +1,5 @@
 import { OUTLET } from "@/lib/outlet";
 import { codeSmsText } from "@/lib/phone-code";
-import { readySmsText, type ReadySmsParams } from "@/lib/pickup";
 import type { Channel, OutgoingMessage } from "./types";
 
 export interface OrderConfirmedParams {
@@ -36,11 +35,6 @@ export function orderConfirmed(to: string, p: OrderConfirmedParams): OutgoingMes
     params: { ...p, outletAddress: OUTLET.address },
     text,
   };
-}
-
-/** The "ready to pick up" message, sent when staff mark an order ready. */
-export function orderReady(channel: Channel, to: string, p: ReadySmsParams): OutgoingMessage {
-  return { to, channel, template: "order_ready", params: { ...p }, text: readySmsText(p) };
 }
 
 /** The code that confirms a customer's number at checkout. */

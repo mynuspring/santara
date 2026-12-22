@@ -5,6 +5,7 @@ export type ErrorCode =
   | "DAY_NOT_FOUND"
   | "DAY_CLOSED"
   | "DAY_FULL"
+  | "SLOT_UNAVAILABLE"
   | "PRICE_CHANGED"
   | "EMPTY_BAG"
   | "NOT_FOUND"

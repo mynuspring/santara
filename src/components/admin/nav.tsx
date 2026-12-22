@@ -2,22 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { linksFor, type StaffRole } from "@/lib/roles";
 import { cx } from "@/components/ui/styles";
 
-const LINKS = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/collect", label: "Pick-up day" },
-  { href: "/admin/orders", label: "Orders" },
-  { href: "/admin/customers", label: "Customers" },
-  { href: "/admin/bake-days", label: "Bake days" },
-  { href: "/admin/products", label: "Cakes" },
-];
-
-export function AdminNav() {
+export function AdminNav({ role }: { role: StaffRole }) {
   const path = usePathname();
   return (
     <nav aria-label="Admin" className="flex flex-wrap gap-1">
-      {LINKS.map((l) => {
+      {linksFor(role).map((l) => {
         const active = l.href === "/admin" ? path === "/admin" : path.startsWith(l.href);
         return (
           <Link

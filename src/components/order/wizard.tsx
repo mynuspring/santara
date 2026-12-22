@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BakeDay } from "@/lib/bake-days";
 import type { Channel } from "@/lib/messaging/types";
+import { pickupSlots } from "@/lib/pickup";
 import { quote, type CatalogProduct } from "@/lib/pricing";
 import { useDraft, STEPS, type StepIndex } from "./store";
 import { StepWhen } from "./step-when";
 import { StepCakes } from "./step-cakes";
 import { StepDetails, validateDetails } from "./step-details";
-import { StepReview } from "./step-review";
+import { StepReview, type PlaceTestOrder } from "./step-review";
 import { OrderSummary } from "./order-summary";
 import { cx } from "@/components/ui/styles";
 
@@ -17,10 +18,12 @@ export interface WizardProps {
   products: CatalogProduct[];
   days: BakeDay[];
   /** How customers get a code to confirm their number before paying, or null when they need not */
-  phoneCheck: Channel | null;
+  phoneCheck?: Channel | null;
+  /** Set only on the owner's test page: places the order without paying */
+  placeTestOrder?: PlaceTestOrder;
 }
 
-export function Wizard({ products, days, phoneCheck }: WizardProps) {
+export function Wizard({ products, days, phoneCheck = null, placeTestOrder }: WizardProps) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   if (!hydrated) {
@@ -30,16 +33,17 @@ export function Wizard({ products, days, phoneCheck }: WizardProps) {
       </div>
     );
   }
-  return <WizardInner products={products} days={days} phoneCheck={phoneCheck} />;
+  return <WizardInner products={products} days={days} phoneCheck={phoneCheck} placeTestOrder={placeTestOrder} />;
 }
 
-function WizardInner({ products, days, phoneCheck }: WizardProps) {
+function WizardInner({ products, days, phoneCheck = null, placeTestOrder }: WizardProps) {
   const router = useRouter();
-  const { step, setStep, bakeDayId, setBakeDay, bag, details } = useDraft();
+  const { step, setStep, bakeDayId, setBakeDay, pickupFrom, bag, details } = useDraft();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const day = days.find((d) => d.id === bakeDayId) ?? null;
+  const slot = (day && pickupSlots(day.pickupStart, day.pickupEnd).find((s) => s.from === pickupFrom)) ?? null;
   const q = useMemo(() => quote(products, bag), [products, bag]);
 
   // A saved draft may point at a day that has since closed or sold out.
@@ -63,7 +67,7 @@ function WizardInner({ products, days, phoneCheck }: WizardProps) {
   }, [router]);
 
   const canEnter = (s: StepIndex): boolean => {
-    if (s >= 1 && !day?.isOrderable) return false;
+    if (s >= 1 && (!day?.isOrderable || !slot)) return false;
     if (s >= 2 && (q.lines.length === 0 || q.issues.length > 0 || (day && q.capacityUnits > day.remainingUnits)))
       return false;
     if (s >= 3 && Object.keys(validateDetails(details)).length > 0) return false;
@@ -84,7 +88,7 @@ function WizardInner({ products, days, phoneCheck }: WizardProps) {
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-32 pt-8 lg:px-6 lg:pb-16">
-      <h1 className="text-3xl lg:text-4xl">Order your cakes</h1>
+      <h1 className="text-3xl lg:text-4xl">Place your order</h1>
 
       <nav aria-label="Order steps" className="mt-6">
         <ol className="grid grid-cols-4 gap-2">
@@ -118,7 +122,7 @@ function WizardInner({ products, days, phoneCheck }: WizardProps) {
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <section className="lg:col-span-8" aria-labelledby="step-heading">
           <h2 id="step-heading" ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl focus:outline-none focus-visible:outline-none">
-            {["When would you like to collect?", "Choose your cakes", "Your details", "Review and pay"][current]}
+            {["When would you like to collect?", "Choose your bakes", "Your details", "Review and pay"][current]}
           </h2>
           {notice && (
             <p role="status" className="mt-4 rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">
@@ -131,10 +135,12 @@ function WizardInner({ products, days, phoneCheck }: WizardProps) {
               <StepCakes products={products} day={day} quote={q} onNext={() => go(2)} onBack={() => go(0)} />
             )}
             {current === 2 && <StepDetails phoneCheck={phoneCheck} onNext={() => go(3)} onBack={() => go(1)} />}
-            {current === 3 && day && (
+            {current === 3 && day && slot && (
               <StepReview
                 phoneCheck={phoneCheck}
+                placeTestOrder={placeTestOrder}
                 day={day}
+                slot={slot}
                 quote={q}
                 onBack={() => go(2)}
                 onRestart={(message) => {
@@ -152,7 +158,7 @@ function WizardInner({ products, days, phoneCheck }: WizardProps) {
         </section>
 
         <aside className="lg:col-span-4">
-          <OrderSummary day={day} quote={q} onEdit={(s) => go(s)} />
+          <OrderSummary day={day} slot={slot} quote={q} onEdit={(s) => go(s)} />
         </aside>
       </div>
     </div>

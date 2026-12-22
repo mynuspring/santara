@@ -1,22 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   addOrderNote,
   markLabelsPrinted,
-  markOrdersReady,
-  resendReadySms,
+  markOrdersCollected,
   setBagCount,
   setOrderStatus,
 } from "@/app/admin/order-actions";
 import { btn, cx, input } from "@/components/ui/styles";
 
-type To = "paid" | "in_production" | "ready" | "completed" | "cancelled";
+type To = "paid" | "in_production" | "completed" | "cancelled";
 
 const LABEL: Record<To, string> = {
   paid: "Confirm anyway",
   in_production: "Move to preparing",
-  ready: "Mark ready",
   completed: "Mark collected",
   cancelled: "Cancel order",
 };
@@ -76,67 +74,93 @@ export function CancelOrder({ orderId }: { orderId: string }) {
 }
 
 /**
- * Wraps the "preparing" list: tick orders (checkboxes named orderId with form="ready-form"),
- * then mark them ready together. Asks once more before anything is sent.
+ * Wraps a list of orders: tick some (OrderTick), then mark them collected together.
+ * Asks once more before it changes anything.
  */
-export function BulkReady({ smsOn, warning, children }: { smsOn: boolean; warning?: string; children: React.ReactNode }) {
-  const [state, action, pending] = useActionState(markOrdersReady, null);
+export function BulkCollect({ warning, children }: { warning?: string; children: React.ReactNode }) {
+  const [state, action, pending] = useActionState(markOrdersCollected, null);
   const list = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   const [total, setTotal] = useState(0);
   const [asking, setAsking] = useState(false);
 
-  const boxes = () => [...(list.current?.querySelectorAll<HTMLInputElement>("input[name=orderId]") ?? [])];
-  const recount = () => {
+  const boxes = () => [...(list.current?.querySelectorAll<HTMLInputElement>("input[type=checkbox][name=orderId]") ?? [])];
+  const recount = useCallback(() => {
     const all = boxes();
     setTotal(all.length);
     setCount(all.filter((b) => b.checked).length);
     setAsking(false);
-  };
-  // Rows leave the list once they are ready, so count again whenever it changes.
-  useEffect(recount, [children, state]);
+  }, []);
+  // Rows come and go as orders are collected or filtered, so count again whenever the list changes.
+  useEffect(() => {
+    recount();
+    const observer = new MutationObserver(recount);
+    observer.observe(list.current!, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [recount]);
 
   const orders = `${count} ${count === 1 ? "order" : "orders"}`;
   return (
     <div onChange={recount}>
+      {/* Always present, so the result stays on screen after the last row is gone. */}
       <form
-        id="ready-form"
+        id="collect-form"
         action={action}
-        className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)]"
-      >
-        <label className="flex min-h-11 items-center gap-2 font-bold">
-          <input
-            type="checkbox"
-            className="size-5 accent-primary"
-            checked={total > 0 && count === total}
-            onChange={(e) => {
-              boxes().forEach((b) => (b.checked = e.target.checked));
-            }}
-          />
-          Tick all
-        </label>
-        {asking ? (
-          <>
-            <span className="text-sm">
-              {warning && <strong className="text-danger">{warning} </strong>}
-              Mark {orders} ready{smsOn ? ` and message ${count === 1 ? "the customer" : "each customer"}` : ""}?
-            </span>
-            <button type="submit" disabled={pending} className={cx(btn.base, btn.primary)}>
-              {pending ? "Working…" : smsOn ? "Yes, mark ready and message" : "Yes, mark ready"}
-            </button>
-            <button type="button" disabled={pending} onClick={() => setAsking(false)} className={cx(btn.base, btn.ghost)}>
-              Not yet
-            </button>
-          </>
-        ) : (
-          <button type="button" disabled={count === 0} onClick={() => setAsking(true)} className={cx(btn.base, btn.primary)}>
-            {count === 0 ? "Tick the bags that are ready" : `Mark ${orders} ready`}
-          </button>
+        className={cx(
+          "sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)]",
+          total === 0 && !state && "hidden",
         )}
+      >
+        {total > 0 && (
+          <label className="flex min-h-11 items-center gap-2 font-bold">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={count === total}
+              onChange={(e) => {
+                boxes().forEach((b) => (b.checked = e.target.checked));
+              }}
+            />
+            Tick all {total}
+          </label>
+        )}
+        {total > 0 &&
+          (asking ? (
+            <>
+              <span className="text-sm">
+                {warning && <strong className="text-danger">{warning} </strong>}
+                Mark {orders} collected?
+              </span>
+              <button type="submit" disabled={pending} className={cx(btn.base, btn.primary)}>
+                {pending ? "Saving…" : "Yes, mark collected"}
+              </button>
+              <button type="button" disabled={pending} onClick={() => setAsking(false)} className={cx(btn.base, btn.ghost)}>
+                Not yet
+              </button>
+            </>
+          ) : (
+            <button type="button" disabled={count === 0} onClick={() => setAsking(true)} className={cx(btn.base, btn.primary)}>
+              {count === 0 ? "Tick the orders collected" : `Mark ${orders} collected`}
+            </button>
+          ))}
         <Result state={state} />
       </form>
       <div ref={list}>{children}</div>
     </div>
+  );
+}
+
+/** The tick box for one order inside BulkCollect. */
+export function OrderTick({ orderId, orderNo }: { orderId: string; orderNo: string }) {
+  return (
+    <input
+      type="checkbox"
+      name="orderId"
+      value={orderId}
+      form="collect-form"
+      aria-label={`Tick ${orderNo}`}
+      className="size-7 shrink-0 accent-primary"
+    />
   );
 }
 
@@ -146,22 +170,6 @@ function Result({ state }: { state: { ok: boolean; message: string } | null }) {
     <span role="status" className={cx("text-sm", state.ok ? "text-leaf" : "text-danger")}>
       {state.message}
     </span>
-  );
-}
-
-/** Message one or more customers whose order is ready. */
-export function SendSms({ orderIds, label, variant = "secondary" }: { orderIds: string[]; label: string; variant?: "primary" | "secondary" }) {
-  const [state, action, pending] = useActionState(resendReadySms, null);
-  return (
-    <form action={action} className="inline-flex flex-col items-start gap-1">
-      {orderIds.map((id) => (
-        <input key={id} type="hidden" name="orderId" value={id} />
-      ))}
-      <button type="submit" disabled={pending} className={cx(btn.base, btn[variant], "min-h-11 px-4 text-sm")}>
-        {pending ? "Sending…" : label}
-      </button>
-      <Result state={state} />
-    </form>
   );
 }
 
@@ -186,36 +194,51 @@ export function BagCount({ orderId, bags }: { orderId: string; bags: number }) {
   );
 }
 
-/** Print the labels on the page, then confirm they came out. */
+/**
+ * Print the labels on the page. Printing marks the orders as preparing by itself, also when
+ * started from the browser's own print menu. Browsers don't say whether the print window was
+ * cancelled, so the labels stay here to print again.
+ */
 export function PrintLabels({ orderIds, labelCount }: { orderIds: string[]; labelCount: number }) {
-  const [state, action, pending] = useActionState(markLabelsPrinted, null);
-  const [printed, setPrinted] = useState(false);
+  const [state, setState] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
+  const marked = useRef(false);
+
+  const mark = useCallback(() => {
+    if (marked.current || orderIds.length === 0) return;
+    marked.current = true;
+    start(async () => {
+      const failed = { ok: false, message: "The labels were printed, but the orders were not updated." };
+      const result = await markLabelsPrinted(orderIds).catch(() => failed);
+      if (!result.ok) marked.current = false;
+      setState(result);
+    });
+  }, [orderIds]);
+
   useEffect(() => {
-    const done = () => setPrinted(true);
-    window.addEventListener("afterprint", done);
-    return () => window.removeEventListener("afterprint", done);
-  }, []);
+    window.addEventListener("afterprint", mark);
+    return () => window.removeEventListener("afterprint", mark);
+  }, [mark]);
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       <button
         type="button"
         disabled={labelCount === 0}
-        onClick={() => window.print()}
-        className={cx(btn.base, printed ? btn.secondary : btn.primary)}
+        onClick={() => {
+          window.print();
+          setTimeout(mark, 1000); // some phones never report that printing finished
+        }}
+        className={cx(btn.base, state?.ok ? btn.secondary : btn.primary)}
       >
-        {printed ? "Print again" : `Print ${labelCount} ${labelCount === 1 ? "label" : "labels"}`}
+        {state?.ok ? "Print again" : `Print ${labelCount} ${labelCount === 1 ? "label" : "labels"}`}
       </button>
-      {orderIds.length > 0 && (
-        <form action={action} className="flex flex-wrap items-center gap-3">
-          {orderIds.map((id) => (
-            <input key={id} type="hidden" name="orderId" value={id} />
-          ))}
-          <button type="submit" disabled={pending} className={cx(btn.base, printed ? btn.primary : btn.secondary)}>
-            {pending ? "Saving…" : "Labels are on the bags"}
-          </button>
-        </form>
+      {state && !state.ok && (
+        <button type="button" disabled={pending} onClick={mark} className={cx(btn.base, btn.secondary)}>
+          Mark as preparing
+        </button>
       )}
-      <Result state={state} />
+      {pending ? <span className="text-sm text-muted">Updating orders…</span> : <Result state={state} />}
     </div>
   );
 }

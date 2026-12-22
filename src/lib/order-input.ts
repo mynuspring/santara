@@ -31,6 +31,10 @@ const stripTags = (s: string) => s.replace(/<[^>]*>/g, "").trim();
 export const orderInputSchema = z
   .object({
     bakeDayId: z.string().uuid(),
+    /** Start of the one-hour pick-up time, "10:00" */
+    pickupFrom: z
+      .string({ message: "Please refresh the page and choose a pick-up time." })
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a pick-up time."),
     items: z.array(bagLineSchema).min(1, "Your bag is empty.").max(MAX_LINES),
     customer: z.object({
       name: z.string().trim().min(1, "Enter your name.").max(80).transform(stripTags),
@@ -38,12 +42,6 @@ export const orderInputSchema = z
       email: z.union([z.string().trim().email("Enter a valid email.").max(120), z.literal("")]).optional(),
       marketingOptIn: z.boolean().optional(),
     }),
-    collector: z
-      .object({
-        name: z.string().trim().min(1, "Enter the collector's name.").max(80).transform(stripTags),
-        phone: phoneSchema,
-      })
-      .nullish(),
     remarks: z.string().max(300).optional().transform((v) => (v ? stripTags(v) : "")),
     acceptTerms: z.literal(true, { message: "Please accept the order terms." }),
     clientTotalCents: z.number().int().min(0),

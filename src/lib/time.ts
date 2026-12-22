@@ -49,6 +49,11 @@ export function formatClock(hhmm: string): string {
   return m ? `${h12}:${String(m).padStart(2, "0")}${suffix}` : `${h12}${suffix}`;
 }
 
+/** "10am to 11am" */
+export function formatHours(from: string, to: string): string {
+  return `${formatClock(from)} to ${formatClock(to)}`;
+}
+
 /** Today's date in Malaysia as YYYY-MM-DD. */
 export function todayMY(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now);

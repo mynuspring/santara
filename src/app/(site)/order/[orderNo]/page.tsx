@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrderForView } from "@/lib/order-view";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatClock, formatDateTime } from "@/lib/time";
+import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
 import { btn, card, cx } from "@/components/ui/styles";
 import { StatusPoller, ClearDraft, RetryPayment } from "./client";
@@ -13,10 +13,9 @@ export const metadata: Metadata = { title: "Your order", robots: { index: false 
 
 const COPY: Record<string, { title: string; body: string; tone: "ok" | "wait" | "bad" }> = {
   pending_payment: { title: "Waiting for payment", body: "We'll confirm as soon as HitPay tells us your payment went through.", tone: "wait" },
-  paid: { title: "Order confirmed", body: "Thank you! Keep this page open or save the link: it updates as we get your order ready.", tone: "ok" },
+  paid: { title: "Order confirmed", body: "Thank you! Keep this page open or save the link: it updates as we prepare your order.", tone: "ok" },
   paid_overbooked: { title: "Payment received", body: "Your payment arrived after the day filled up. We'll WhatsApp you shortly to sort it out.", tone: "wait" },
-  in_production: { title: "Being prepared", body: "We're getting your cakes ready. We'll message you when they can be picked up.", tone: "ok" },
-  ready: { title: "Ready to pick up", body: "Your cakes are waiting at the counter. Show your order number to collect.", tone: "ok" },
+  in_production: { title: "Being prepared", body: "We're packing your order. Collect it at your pick-up time below and show your order number.", tone: "ok" },
   completed: { title: "Collected", body: "Enjoy your cakes!", tone: "ok" },
   expired: { title: "Payment not completed", body: "We held your cakes for 20 minutes but didn't receive payment, so the order has lapsed.", tone: "bad" },
   cancelled: { title: "Order cancelled", body: "This order was cancelled.", tone: "bad" },
@@ -27,7 +26,6 @@ const COPY: Record<string, { title: string; body: string; tone: "ok" | "wait" | 
 const STEPS: [string, string][] = [
   ["paid", "Confirmed"],
   ["in_production", "Preparing"],
-  ["ready", "Ready"],
   ["completed", "Collected"],
 ];
 
@@ -47,13 +45,22 @@ export default async function OrderStatusPage({
 
   const copy = COPY[order.displayStatus] ?? COPY.pending_payment;
   const step = STEPS.findIndex(([s]) => s === order.displayStatus);
-  const isPaid = ["paid", "in_production", "ready", "completed", "partially_refunded"].includes(order.displayStatus);
+  const isPaid = ["paid", "in_production", "completed", "partially_refunded"].includes(order.displayStatus);
 
   return (
     <div className="mx-auto max-w-[760px] px-4 py-10 lg:px-6">
       {isPaid && <ClearDraft />}
-      {["pending_payment", "paid", "in_production", "ready"].includes(order.displayStatus) && (
+      {["pending_payment", "paid", "in_production"].includes(order.displayStatus) && (
         <StatusPoller key={order.displayStatus} orderNo={order.orderNo} token={t!} status={order.displayStatus} />
+      )}
+
+      {order.isTest && (
+        <p className="mb-4 rounded-[var(--radius-input)] border border-dashed border-ink px-4 py-3 text-sm">
+          <strong>Test order.</strong> No payment was taken. This is the page a customer sees after paying.{" "}
+          <Link href={`/admin/orders/${encodeURIComponent(order.orderNo)}`} className="font-bold text-primary underline">
+            Open it in the back office
+          </Link>
+        </p>
       )}
 
       <div
@@ -102,8 +109,8 @@ export default async function OrderStatusPage({
       <div className={cx(card, "mt-6 p-6")}>
         <h2 className="text-xl">Pick-up</h2>
         <p className="mt-2 text-lg font-bold">
-          {formatBakeDate(order.bakeDay.date, { year: true })}, {formatClock(order.bakeDay.pickupStart)} to{" "}
-          {formatClock(order.bakeDay.pickupEnd)}
+          {formatBakeDate(order.bakeDay.date, { year: true })}, {" "}
+          {order.pickup ? formatHours(order.pickup.from, order.pickup.to) : formatHours(order.bakeDay.pickupStart, order.bakeDay.pickupEnd)}
         </p>
         <address className="mt-1 not-italic">
           {OUTLET.name}, {OUTLET.address}

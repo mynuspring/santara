@@ -7,11 +7,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
   title: {
-    default: "Santara Bakehouse | Banana cakes baked to order in Kuala Lumpur",
+    default: "Santara Bakehouse | Banana loaves and local bakes in Kuala Lumpur",
     template: "%s | Santara Bakehouse",
   },
   description:
-    "Order banana cakes baked fresh for your chosen day. Collect from our Kuala Lumpur outlet, Friday to Sunday.",
+    "Order banana loaves, spreads and snacks, baked fresh for your chosen day. Collect from our Kuala Lumpur outlet, Friday to Sunday.",
   openGraph: {
     siteName: "Santara Bakehouse",
     locale: "en_MY",

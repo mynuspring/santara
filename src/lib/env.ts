@@ -33,7 +33,6 @@ export const env = {
   striveFlowKey: (template: TemplateName) =>
     ({
       order_confirmed: process.env.STRIVE_FLOW_ORDER_CONFIRMED,
-      order_ready: process.env.STRIVE_FLOW_ORDER_READY,
       phone_code: process.env.STRIVE_FLOW_PHONE_CODE,
     })[template] ?? "",
   /** WhatsApp: "console" (default, logs only) or "strive". */

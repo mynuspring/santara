@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
+import { pickupSlots } from "@/lib/pickup";
 import { unitsToFullCakes } from "@/lib/pricing";
-import { formatBakeDate, formatClock, formatDateTime, todayMY } from "@/lib/time";
+import { formatBakeDate, formatDateTime, formatHours, todayMY } from "@/lib/time";
 import { addMonths, compareMonths, monthGrid, monthLabel, monthOf, type MonthKey } from "@/lib/calendar";
 import { OUTLET } from "@/lib/outlet";
 import { useDraft } from "./store";
@@ -20,10 +21,13 @@ export function dayState(d: BakeDay): "open" | "low" | "soldout" | "closed" {
 }
 
 export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void }) {
-  const { bakeDayId, setBakeDay } = useDraft();
+  const { bakeDayId, setBakeDay, pickupFrom, setPickupFrom } = useDraft();
   const today = todayMY();
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const selected = days.find((d) => d.id === bakeDayId) ?? null;
+
+  const slots = selected ? pickupSlots(selected.pickupStart, selected.pickupEnd) : [];
+  const slot = slots.find((s) => s.from === pickupFrom);
 
   // Months the customer can browse: this month up to the last month with a bake day.
   const firstMonth = monthOf(today);
@@ -176,20 +180,40 @@ export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void
         {selected ? (
           <p className="text-[15px]">
             <span className="font-display text-xl">{formatBakeDate(selected.date)}</span>
-            <span className="text-muted">
-              {" "}
-              · collect {formatClock(selected.pickupStart)} to {formatClock(selected.pickupEnd)} · order by{" "}
-              {formatDateTime(selected.cutoffAt)}
-            </span>
+            <span className="text-muted"> · order by {formatDateTime(selected.cutoffAt)}</span>
           </p>
         ) : (
-          <p className="text-sm text-muted">Choose a highlighted day. We bake Friday to Sunday.</p>
+          <p className="text-sm text-muted">Choose a highlighted day to see the menu. We bake Friday to Sunday.</p>
         )}
       </div>
 
-      <div className="mt-4 flex justify-end">
-        <button type="button" onClick={onNext} disabled={!bakeDayId} className={cx(btn.base, btn.primary)}>
-          Continue to cakes
+      {selected && (
+        <fieldset className="mt-4">
+          <legend className="font-display text-xl">What time will you collect?</legend>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {slots.map((s) => (
+              <label
+                key={s.from}
+                className="flex min-h-12 cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-2 text-center text-[15px] transition hover:border-primary/50 has-checked:border-primary has-checked:bg-primary has-checked:font-semibold has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+              >
+                <input
+                  type="radio"
+                  name="pickup-time"
+                  className="sr-only"
+                  checked={s.from === slot?.from}
+                  onChange={() => setPickupFrom(s.from)}
+                />
+                {formatHours(s.from, s.to)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <div className="mt-6 flex items-center justify-end gap-4">
+        {selected && !slot && <p className="text-sm text-muted">Choose a pick-up time to continue.</p>}
+        <button type="button" onClick={onNext} disabled={!selected || !slot} className={cx(btn.base, btn.primary)}>
+          Continue to menu
         </button>
       </div>
     </div>

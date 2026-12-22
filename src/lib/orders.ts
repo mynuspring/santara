@@ -5,10 +5,10 @@ import { loadCatalog } from "@/lib/catalog";
 import { quote, type Quote } from "@/lib/pricing";
 import { createPaymentRequest } from "@/lib/hitpay";
 import { hashToken, newViewToken } from "@/lib/tokens";
-import { holdMessage } from "@/lib/notifications";
+import { holdMessage, releaseMessage, sendNotification } from "@/lib/notifications";
 import { orderConfirmed } from "@/lib/messaging/templates";
 import { formatRM } from "@/lib/money";
-import { formatBakeDate, formatClock } from "@/lib/time";
+import { formatBakeDate, formatHours } from "@/lib/time";
 import { phoneIsVerified, phoneCheckChannel } from "@/lib/phone-verification";
 import type { OrderInputParsed } from "@/lib/order-input";
 
@@ -23,13 +23,21 @@ export function statusPath(orderNo: string, viewToken: string): string {
 export function describeItems(q: Pick<Quote, "lines">): string {
   return q.lines
     .map((l) => {
-      const extras = [l.optionLabel, l.cut].filter(Boolean).join(", ");
-      return `${l.qty} x ${l.productName} (${l.variantLabel}${extras ? `, ${extras}` : ""})`;
+      const details = [l.variantLabel, l.optionLabel, l.cut].filter(Boolean).join(", ");
+      return `${l.qty} x ${l.productName}${details ? ` (${details})` : ""}`;
     })
     .join("\n");
 }
 
-export async function createOrder(input: OrderInputParsed, phoneCookie?: string): Promise<CreateOrderResult> {
+/**
+ * Create an order and open its HitPay payment. `phoneCookie` proves the customer confirmed their
+ * number. With `testBy` (a signed-in owner's staff id) it creates a test order instead, already paid,
+ * without HitPay or the phone check. Never pass `testBy` from a public route.
+ */
+export async function createOrder(
+  input: OrderInputParsed,
+  opts: { testBy?: string; phoneCookie?: string } = {},
+): Promise<CreateOrderResult> {
   // 1. Re-price every line from the database.
   const catalog = await loadCatalog();
   const q = quote(catalog, input.items);
@@ -53,7 +61,7 @@ export async function createOrder(input: OrderInputParsed, phoneCookie?: string)
   }
 
   // 2. The customer's number must be confirmed before any cakes are held.
-  if (phoneCheckChannel() && !(await phoneIsVerified(input.customer.phone, phoneCookie))) {
+  if (!opts.testBy && phoneCheckChannel() && !(await phoneIsVerified(input.customer.phone, opts.phoneCookie))) {
     return {
       ok: false,
       status: 403,
@@ -67,19 +75,20 @@ export async function createOrder(input: OrderInputParsed, phoneCookie?: string)
   const { data, error } = await db().rpc("create_order", {
     p: {
       bake_day_id: input.bakeDayId,
+      pickup_from: input.pickupFrom,
       phone_e164: input.customer.phone,
       name: input.customer.name,
       email: input.customer.email || null,
       marketing_opt_in: input.customer.marketingOptIn ?? false,
       view_token_hash: hashToken(viewToken),
-      collector_name: input.collector?.name ?? null,
-      collector_phone: input.collector?.phone ?? null,
       remarks: input.remarks || null,
       subtotal_cents: q.subtotalCents,
       discount_cents: q.discountCents,
       total_cents: q.totalCents,
       capacity_units: q.capacityUnits,
-      source: "web",
+      source: opts.testBy ? "test" : "web",
+      is_test: !!opts.testBy,
+      staff_id: opts.testBy ?? null,
       items: q.lines.map((l) => ({
         variant_id: l.variantId,
         product_name: l.productName,
@@ -113,23 +122,30 @@ export async function createOrder(input: OrderInputParsed, phoneCookie?: string)
   const statusUrl = `${env.siteUrl()}${statusPath(res.order_no, viewToken)}`;
 
   // 4. Prepare the WhatsApp confirmation; it is released only when payment is confirmed.
-  const { data: day } = await db()
-    .from("bake_day")
-    .select("date, pickup_start, pickup_end")
-    .eq("id", input.bakeDayId)
-    .single();
+  const { data: placed } = await db()
+    .from("orders")
+    .select("pickup_from, pickup_to, bake_day (date)")
+    .eq("id", res.order_id)
+    .single<{ pickup_from: string; pickup_to: string; bake_day: { date: string } }>();
   await holdMessage(
     res.order_id,
     orderConfirmed(input.customer.phone, {
       name: input.customer.name,
       orderNo: res.order_no,
-      bakeDate: day ? formatBakeDate(day.date) : "",
-      pickupHours: day ? `${formatClock(day.pickup_start)} to ${formatClock(day.pickup_end)}` : "",
+      bakeDate: placed ? formatBakeDate(placed.bake_day.date) : "",
+      pickupHours: placed ? formatHours(placed.pickup_from, placed.pickup_to) : "",
       items: describeItems(q),
       total: formatRM(q.totalCents),
       statusUrl,
     }),
   );
+
+  // A test order is already paid: do what the payment webhook does next, then show the order page.
+  if (opts.testBy) {
+    const id = await releaseMessage(res.order_id, "order_confirmed");
+    if (id) await sendNotification(id);
+    return { ok: true, orderNo: res.order_no, checkoutUrl: statusUrl, statusUrl };
+  }
 
   // 5. Create the HitPay payment request.
   let checkoutUrl: string;

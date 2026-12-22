@@ -38,11 +38,8 @@ export function getSender(channel: Channel, template: TemplateName): MessageSend
   return strive(template) ?? (template === "order_confirmed" ? consoleSender : null);
 }
 
-/**
- * How checkout codes and "ready to pick up" messages reach customers: WhatsApp when its
- * Strive flow is set up, otherwise SMS, otherwise null (nothing is sent, and staff are told).
- */
-export function customerChannel(template: "order_ready" | "phone_code"): Channel | null {
-  if (strive(template)) return "whatsapp";
+/** How checkout codes reach customers: WhatsApp when its Strive flow is set up, otherwise SMS, otherwise null. */
+export function codeChannel(): Channel | null {
+  if (strive("phone_code")) return "whatsapp";
   return smsSender() ? "sms" : null;
 }

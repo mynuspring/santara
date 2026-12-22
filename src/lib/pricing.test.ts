@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { quote, unitsToFullCakes, type CatalogProduct } from "./pricing";
+import { byCategory, capacityUnitsFor, quote, unitsToFullCakes, type CatalogProduct } from "./pricing";
 
 const catalog: CatalogProduct[] = [
   {
-    id: "p1", slug: "classic", name: "Classic", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null,
+    id: "p1", slug: "classic", category: "fresh", name: "Classic", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null,
     variants: [
       { id: "v-full", size: "full", label: "Full box", priceCents: 6800, capacityUnits: 2, cutOptions: ["16 pieces", "Uncut"] },
       { id: "v-half", size: "half", label: "Half box", priceCents: 3600, capacityUnits: 1, cutOptions: [] },
@@ -11,7 +11,7 @@ const catalog: CatalogProduct[] = [
     options: [],
   },
   {
-    id: "p2", slug: "choc", name: "Choc", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null,
+    id: "p2", slug: "choc", category: "fresh", name: "Choc", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null,
     variants: [{ id: "c-full", size: "full", label: "Full box", priceCents: 7800, capacityUnits: 2, cutOptions: ["Uncut"] }],
     options: [
       { code: "milk", label: "Milk", description: "", priceDeltaCents: 0 },
@@ -31,7 +31,7 @@ describe("quote", () => {
     expect(q.subtotalCents).toBe(2 * 6800 + 3600 + 8100);
     expect(q.totalCents).toBe(q.subtotalCents);
     expect(q.capacityUnits).toBe(2 * 2 + 1 + 2);
-    expect(q.cakeCount).toBe(4);
+    expect(q.itemCount).toBe(4);
   });
 
   it("requires a cut on full boxes and rejects cuts that are not offered", () => {
@@ -60,5 +60,19 @@ describe("quote", () => {
   it("converts units to full cakes (1,000 units = 500 cakes)", () => {
     expect(unitsToFullCakes(1000)).toBe(500);
     expect(unitsToFullCakes(3)).toBe(1);
+  });
+});
+
+describe("menu sections", () => {
+  it("counts only fresh bakes towards the daily limit", () => {
+    expect(capacityUnitsFor("fresh", "full")).toBe(2);
+    expect(capacityUnitsFor("fresh", "half")).toBe(1);
+    expect(capacityUnitsFor("fresh", "single")).toBe(2);
+    expect(capacityUnitsFor("spreads", "single")).toBe(0);
+    expect(capacityUnitsFor("snacks", "single")).toBe(0);
+  });
+  it("groups items in menu order and leaves out empty sections", () => {
+    const items = [{ category: "snacks" as const }, { category: "fresh" as const }];
+    expect(byCategory(items).map((s) => s.title)).toEqual(["Freshly Baked", "Cookies & Snacks"]);
   });
 });
