@@ -21,7 +21,15 @@ export function validateDetails(d: Details): Errors {
   return e;
 }
 
-export function StepDetails({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+export function StepDetails({
+  phoneCheck,
+  onNext,
+  onBack,
+}: {
+  phoneCheck: boolean;
+  onNext: () => void;
+  onBack: () => void;
+}) {
   const { details, setDetails } = useDraft();
   const [touched, setTouched] = useState(false);
   const errors = validateDetails(details);
@@ -50,7 +58,16 @@ export function StepDetails({ onNext, onBack }: { onNext: () => void; onBack: ()
             aria-describedby={show("name") ? "name-error" : undefined}
           />
         </Field>
-        <Field id="phone" label="Mobile number" hint="We contact you here when your cakes are ready to pick up." error={show("phone")}>
+        <Field
+          id="phone"
+          label="Mobile number"
+          hint={
+            phoneCheck
+              ? "We text a code here before you pay, and contact you here when your cakes are ready."
+              : "We contact you here when your cakes are ready to pick up."
+          }
+          error={show("phone")}
+        >
           <input
             id="phone"
             className={input}

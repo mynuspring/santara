@@ -9,6 +9,7 @@ import { holdMessage } from "@/lib/notifications";
 import { orderConfirmed } from "@/lib/messaging/templates";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock } from "@/lib/time";
+import { phoneIsVerified, phoneVerificationOn } from "@/lib/phone-verification";
 import type { OrderInputParsed } from "@/lib/order-input";
 
 export type CreateOrderResult =
@@ -28,7 +29,7 @@ export function describeItems(q: Pick<Quote, "lines">): string {
     .join("\n");
 }
 
-export async function createOrder(input: OrderInputParsed): Promise<CreateOrderResult> {
+export async function createOrder(input: OrderInputParsed, phoneCookie?: string): Promise<CreateOrderResult> {
   // 1. Re-price every line from the database.
   const catalog = await loadCatalog();
   const q = quote(catalog, input.items);
@@ -51,7 +52,17 @@ export async function createOrder(input: OrderInputParsed): Promise<CreateOrderR
     };
   }
 
-  // 2. Reserve capacity and create the pending order in one transaction.
+  // 2. The customer's number must be confirmed before any cakes are held.
+  if (phoneVerificationOn() && !(await phoneIsVerified(input.customer.phone, phoneCookie))) {
+    return {
+      ok: false,
+      status: 403,
+      code: "PHONE_UNVERIFIED",
+      message: "Please confirm your mobile number with the code we text you.",
+    };
+  }
+
+  // 3. Reserve capacity and create the pending order in one transaction.
   const viewToken = newViewToken();
   const { data, error } = await db().rpc("create_order", {
     p: {
@@ -101,7 +112,7 @@ export async function createOrder(input: OrderInputParsed): Promise<CreateOrderR
 
   const statusUrl = `${env.siteUrl()}${statusPath(res.order_no, viewToken)}`;
 
-  // 3. Prepare the WhatsApp confirmation; it is released only when payment is confirmed.
+  // 4. Prepare the WhatsApp confirmation; it is released only when payment is confirmed.
   const { data: day } = await db()
     .from("bake_day")
     .select("date, pickup_start, pickup_end")
@@ -120,7 +131,7 @@ export async function createOrder(input: OrderInputParsed): Promise<CreateOrderR
     }),
   );
 
-  // 4. Create the HitPay payment request.
+  // 5. Create the HitPay payment request.
   let checkoutUrl: string;
   try {
     checkoutUrl = await startPayment({

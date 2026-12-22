@@ -81,6 +81,7 @@ See `.env.example`. On Vercel, add them under Project Settings > Environment Var
 | `SMS_PROVIDER` | Empty until SMS is set up (staff see that nothing was sent). `twilio` sends, `console` only logs |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET` | Twilio credentials. `TWILIO_AUTH_TOKEN` works instead of the key and secret |
 | `TWILIO_FROM` | Messaging Service SID (`MG...`), number or registered sender name |
+| `PHONE_VERIFICATION` | `on` makes customers confirm their mobile number with a texted code before paying. Empty = off |
 | `CRON_SECRET` | Any long random string; protects `/api/cron/tick` |
 | `NEXT_PUBLIC_OUTLET_PHONE` | Outlet phone in E.164, shown to customers and riders. Optional for now. |
 
@@ -142,6 +143,15 @@ Messages go through the `MessageSender` interface in `src/lib/messaging/types.ts
 ### SMS
 
 The "ready to pick up" text goes through `src/lib/messaging/`; to use a provider other than Twilio, add a sender there. Malaysian networks block texts that contain links or phone numbers, and business texts start with "RM0" and name the brand, so keep to that when editing `readySmsText()` in `src/lib/pickup.ts`. It is kept to 160 characters so it is charged as one message. Failed texts are never retried by the nightly cron job; staff resend them from the board.
+
+### Phone confirmation at checkout
+
+With `PHONE_VERIFICATION=on`, pressing "Pay" texts a 6-digit code to the customer's number, and `POST /api/orders` refuses the order until the code is entered. The check comes before any cakes are held. A confirmed number is remembered in that browser for 30 days, so regular customers are not asked every time.
+
+- **Turning it on:** apply `20261222000009_phone_verification.sql`, set up SMS and check a real text arrives, then set the variable and redeploy.
+- **Turning it off** (for example if the SMS provider has an outage): clear the variable and redeploy. While it is on, an outage stops new customers from ordering.
+- If no SMS provider is configured, or on the live site it is only `console`, the setting is ignored so that customers are never locked out.
+- Limits: a code lasts 10 minutes and allows 5 tries. One text a minute and 5 an hour per number, 30 an hour per internet address, 300 an hour in total. They are in `start_phone_verification()`. Also limit which countries can be texted in the provider's settings, so nobody can run up the bill with foreign numbers.
 
 ### Cron
 

@@ -15,9 +15,11 @@ import { cx } from "@/components/ui/styles";
 export interface WizardProps {
   products: CatalogProduct[];
   days: BakeDay[];
+  /** Customers confirm their number with a texted code before paying */
+  phoneCheck: boolean;
 }
 
-export function Wizard({ products, days }: WizardProps) {
+export function Wizard({ products, days, phoneCheck }: WizardProps) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   if (!hydrated) {
@@ -27,10 +29,10 @@ export function Wizard({ products, days }: WizardProps) {
       </div>
     );
   }
-  return <WizardInner products={products} days={days} />;
+  return <WizardInner products={products} days={days} phoneCheck={phoneCheck} />;
 }
 
-function WizardInner({ products, days }: WizardProps) {
+function WizardInner({ products, days, phoneCheck }: WizardProps) {
   const router = useRouter();
   const { step, setStep, bakeDayId, setBakeDay, bag, details } = useDraft();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -127,7 +129,7 @@ function WizardInner({ products, days }: WizardProps) {
             {current === 1 && day && (
               <StepCakes products={products} day={day} quote={q} onNext={() => go(2)} onBack={() => go(0)} />
             )}
-            {current === 2 && <StepDetails onNext={() => go(3)} onBack={() => go(1)} />}
+            {current === 2 && <StepDetails phoneCheck={phoneCheck} onNext={() => go(3)} onBack={() => go(1)} />}
             {current === 3 && day && (
               <StepReview
                 day={day}

@@ -17,6 +17,9 @@ export const env = {
   cronSecret: () => process.env.CRON_SECRET ?? "",
   /** "" (default: no texts are sent), "console" (logs only) or "twilio". */
   smsProvider: () => process.env.SMS_PROVIDER ?? "",
+  /** "on" asks customers to confirm their phone with a texted code. Needs SMS_PROVIDER. */
+  phoneVerification: () => process.env.PHONE_VERIFICATION ?? "",
+  isLiveSite: () => process.env.VERCEL_ENV === "production",
   /** Twilio settings, or null when any is missing. */
   twilio: () => {
     const accountSid = process.env.TWILIO_ACCOUNT_SID;

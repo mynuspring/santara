@@ -6,6 +6,7 @@ import type { Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatClock } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
+import { PhoneCode } from "./phone-code";
 import { useDraft } from "./store";
 import { btn, card, cx } from "@/components/ui/styles";
 
@@ -21,6 +22,7 @@ export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Pr
   const { bag, details } = useDraft();
   const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmPhone, setConfirmPhone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function pay() {
@@ -50,6 +52,8 @@ export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Pr
       const message = (json?.error?.message as string) ?? "Something went wrong. Please try again.";
       if (code === "DAY_FULL" || code === "DAY_CLOSED" || code === "DAY_NOT_FOUND") {
         onRestart(`${message} Please pick another bake day.`);
+      } else if (code === "PHONE_UNVERIFIED") {
+        setConfirmPhone(true);
       } else if (code === "PRICE_CHANGED") {
         onPriceChanged(message);
       } else if (code === "PAYMENT_FAILED" && json?.error?.statusUrl) {
@@ -110,21 +114,34 @@ export function StepReview({ day, quote, onBack, onRestart, onPriceChanged }: Pr
         </p>
       )}
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className={cx(btn.base, btn.ghost)}>
-          Back
-        </button>
-        <button
-          type="button"
-          onClick={pay}
-          disabled={!accepted || submitting}
-          aria-busy={submitting}
-          className={cx(btn.base, btn.primary, "min-h-12 px-8 text-base")}
-        >
-          {submitting ? "Opening payment…" : `Pay ${formatRM(quote.totalCents)}`}
-        </button>
-      </div>
-      <p className="mt-3 text-right text-xs text-muted">Secure checkout by HitPay. FPX, cards, DuitNow QR and e-wallets.</p>
+      {confirmPhone ? (
+        <PhoneCode
+          phone={details.phone}
+          onChangeNumber={onBack}
+          onVerified={() => {
+            setConfirmPhone(false);
+            void pay();
+          }}
+        />
+      ) : (
+        <>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onClick={onBack} className={cx(btn.base, btn.ghost)}>
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={pay}
+              disabled={!accepted || submitting}
+              aria-busy={submitting}
+              className={cx(btn.base, btn.primary, "min-h-12 px-8 text-base")}
+            >
+              {submitting ? "Opening payment…" : `Pay ${formatRM(quote.totalCents)}`}
+            </button>
+          </div>
+          <p className="mt-3 text-right text-xs text-muted">Secure checkout by HitPay. FPX, cards, DuitNow QR and e-wallets.</p>
+        </>
+      )}
     </div>
   );
 }
