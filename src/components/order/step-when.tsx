@@ -189,7 +189,7 @@ export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void
 
       <div className="mt-4 flex justify-end">
         <button type="button" onClick={onNext} disabled={!bakeDayId} className={cx(btn.base, btn.primary)}>
-          Continue to cakes
+          Continue to menu
         </button>
       </div>
     </div>

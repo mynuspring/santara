@@ -3,7 +3,33 @@
  * (to show a live summary). Money is integer sen.
  */
 
-export type Size = "full" | "half" | "bundle";
+export type Size = "full" | "half" | "bundle" | "single";
+
+/** Menu sections, in the order customers see them. */
+export const CATEGORIES = [
+  { key: "fresh", title: "Freshly Baked" },
+  { key: "spreads", title: "Spreads" },
+  { key: "snacks", title: "Cookies & Snacks" },
+] as const;
+export type Category = (typeof CATEGORIES)[number]["key"];
+
+/** Capacity units an item takes from a bake day: only fresh bakes count towards the daily limit. */
+export function capacityUnitsFor(category: Category, size: Size): number {
+  if (category !== "fresh") return 0;
+  return size === "half" ? 1 : 2;
+}
+
+/** Products grouped into menu sections, leaving out empty ones. */
+export function byCategory<T extends { category: Category }>(products: T[]) {
+  return CATEGORIES.map((c) => ({ ...c, products: products.filter((p) => p.category === c.key) })).filter(
+    (c) => c.products.length > 0,
+  );
+}
+
+/** "Full box (8 x 8 in)" -> "Full box", for tight spaces. */
+export function shortLabel(label: string): string {
+  return label.split(" (")[0];
+}
 
 export interface CatalogOption {
   code: string;
@@ -24,6 +50,7 @@ export interface CatalogVariant {
 export interface CatalogProduct {
   id: string;
   slug: string;
+  category: Category;
   name: string;
   shortDesc: string;
   description: string;
@@ -67,7 +94,7 @@ export interface Quote {
   discountCents: number;
   totalCents: number;
   capacityUnits: number;
-  cakeCount: number;
+  itemCount: number;
   issues: QuoteIssue[];
 }
 
@@ -86,7 +113,7 @@ export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
   bag.slice(0, MAX_LINES).forEach((line, index) => {
     const hit = byVariant.get(line.variantId);
     if (!hit) {
-      issues.push({ index, code: "UNKNOWN_ITEM", message: "This cake is no longer available." });
+      issues.push({ index, code: "UNKNOWN_ITEM", message: "This item is no longer available." });
       return;
     }
     const { product, variant } = hit;
@@ -116,7 +143,7 @@ export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
       }
       option = product.options.find((o) => o.code === line.optionCode) ?? null;
       if (!option) {
-        issues.push({ index, code: "BAD_OPTION", message: "That option isn't offered for this cake." });
+        issues.push({ index, code: "BAD_OPTION", message: "That option isn't offered for this item." });
         return;
       }
     }
@@ -139,7 +166,7 @@ export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
 
   const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
   const capacityUnits = lines.reduce((s, l) => s + l.capacityUnits, 0);
-  const cakeCount = lines.reduce((s, l) => s + l.qty, 0);
+  const itemCount = lines.reduce((s, l) => s + l.qty, 0);
   const discountCents = 0;
 
   return {
@@ -148,7 +175,7 @@ export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
     discountCents,
     totalCents: subtotalCents - discountCents,
     capacityUnits,
-    cakeCount,
+    itemCount,
     issues,
   };
 }

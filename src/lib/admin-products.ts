@@ -1,11 +1,12 @@
 import "server-only";
+import { CATEGORIES, type Category } from "@/lib/pricing";
 import { db } from "@/lib/supabase/server";
 
 export const PRODUCT_IMAGE_BUCKET = "product-images";
 
-/** Capacity units per size: a full box takes 2 (one cake), a half box 1. */
-export const SIZE_UNITS = { full: 2, half: 1 } as const;
-export type AdminSize = keyof typeof SIZE_UNITS;
+/** Sizes staff can sell, in menu order. "single" is for items sold one way only. */
+export const ADMIN_SIZES = ["half", "full", "single"] as const;
+export type AdminSize = (typeof ADMIN_SIZES)[number];
 
 export interface AdminVariant {
   id: string;
@@ -26,6 +27,7 @@ export interface AdminOption {
 export interface AdminProduct {
   id: string;
   slug: string;
+  category: Category;
   name: string;
   shortDesc: string;
   description: string;
@@ -41,13 +43,14 @@ export interface AdminProduct {
 }
 
 const SELECT =
-  "id, slug, name, short_desc, description, ingredients, allergens, image_url, available_from, available_until, is_active, sort, " +
+  "*, " +
   "product_variant (id, size, label, price_cents, cut_options, is_active, sort), " +
   "product_option (code, label, description, price_delta_cents, sort)";
 
 interface Row {
   id: string;
   slug: string;
+  category?: Category;
   name: string;
   short_desc: string;
   description: string;
@@ -66,6 +69,7 @@ function toProduct(p: Row): AdminProduct {
   return {
     id: p.id,
     slug: p.slug,
+    category: p.category ?? "fresh",
     name: p.name,
     shortDesc: p.short_desc,
     description: p.description,
@@ -85,11 +89,15 @@ function toProduct(p: Row): AdminProduct {
   };
 }
 
+const sectionIndex = (c: Category) => CATEGORIES.findIndex((x) => x.key === c);
+
 /** Every product, hidden ones included, in menu order. */
 export async function listAdminProducts(): Promise<AdminProduct[]> {
   const { data, error } = await db().from("product").select(SELECT).order("sort").order("name");
   if (error) throw new Error(`listAdminProducts: ${error.message}`);
-  return ((data ?? []) as unknown as Row[]).map(toProduct);
+  return ((data ?? []) as unknown as Row[])
+    .map(toProduct)
+    .sort((a, b) => sectionIndex(a.category) - sectionIndex(b.category));
 }
 
 export async function getAdminProduct(id: string): Promise<AdminProduct | null> {

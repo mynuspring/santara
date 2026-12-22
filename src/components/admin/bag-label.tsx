@@ -1,4 +1,5 @@
 import { cx } from "@/components/ui/styles";
+import { shortLabel } from "@/lib/pricing";
 import type { AdminOrderRow } from "@/lib/admin-data";
 
 export interface BagLabelData {
@@ -39,7 +40,8 @@ export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }
       <ul className={cx("min-h-0 flex-1 overflow-hidden border-t border-black", large ? "mt-[4mm] space-y-[1.5mm] pt-[3mm]" : "mt-[1.5mm] pt-[1mm]")}>
         {lines.map((i, k) => (
           <li key={k} className={large ? "" : "truncate"}>
-            <strong>{i.qty} ×</strong> {i.productName}, {i.size === "full" ? "full" : i.size === "half" ? "half" : i.variantLabel}
+            <strong>{i.qty} ×</strong> {i.productName}
+            {i.variantLabel && `, ${shortLabel(i.variantLabel).toLowerCase()}`}
             {i.optionLabel && `, ${i.optionLabel}`}
             {i.cut && `, ${i.cut}`}
           </li>

@@ -8,7 +8,7 @@ export function SiteFooter() {
         <div className="lg:col-span-2">
           <p className="font-display text-2xl">Santara Bakehouse</p>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
-            Banana cakes baked to order, collected fresh from our Kuala Lumpur kitchen.
+            Banana loaves and local bakes, made to order, collected fresh from our Kuala Lumpur kitchen.
           </p>
         </div>
         <div className="text-sm">

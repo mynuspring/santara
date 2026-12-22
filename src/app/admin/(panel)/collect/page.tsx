@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortLabel } from "@/lib/pricing";
 import { listAdminBakeDays, listOrders, type AdminOrderRow } from "@/lib/admin-data";
 import { smsEnabled } from "@/lib/ready-sms";
 import { pickupStage, type PickupStage } from "@/lib/pickup";
@@ -231,9 +232,7 @@ function OrderRow({ o, smsOn, hours, tick }: { o: AdminOrderRow; smsOn: boolean;
         <ul>
           {o.items.map((i, k) => (
             <li key={k}>
-              <strong>{i.qty} ×</strong> {i.productName} ({i.size === "full" ? "full" : "half"}
-              {i.optionLabel && `, ${i.optionLabel}`}
-              {i.cut && `, ${i.cut}`})
+              <strong>{i.qty} ×</strong> {[i.productName, shortLabel(i.variantLabel), i.optionLabel, i.cut].filter(Boolean).join(", ")}
             </li>
           ))}
         </ul>

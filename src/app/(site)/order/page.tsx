@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Order",
-  description: "Pick a bake day, choose your banana cakes and pay online. Pick-up in Kuala Lumpur.",
+  description: "Pick a bake day, choose your loaves, spreads and snacks and pay online. Pick-up in Kuala Lumpur.",
 };
 
 export default async function OrderPage() {

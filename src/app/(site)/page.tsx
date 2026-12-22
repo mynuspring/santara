@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { loadCatalog } from "@/lib/catalog";
 import { listBakeDays, type BakeDay } from "@/lib/bake-days";
-import type { CatalogProduct } from "@/lib/pricing";
+import { byCategory, type CatalogProduct } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
@@ -52,10 +52,10 @@ export default async function Home() {
             className="rise mt-6 text-[44px] leading-[1.04] sm:text-[58px] lg:text-[72px]"
             style={{ ["--d" as string]: "80ms" }}
           >
-            Banana cake, <em>baked</em> the morning you collect it.
+            Banana loaves, <em>baked</em> the morning you collect them.
           </h1>
           <p className="rise mt-7 max-w-md text-[17px] leading-relaxed text-muted" style={{ ["--d" as string]: "160ms" }}>
-            Choose a bake day, pick your cakes and pay online. Collect from Jalan Balai Polis, Friday to Sunday,
+            Choose a bake day, pick your bakes and pay online. Collect from Jalan Balai Polis, Friday to Sunday,
             or send your own rider.
           </p>
           <div className="rise mt-9 flex flex-wrap items-center gap-6" style={{ ["--d" as string]: "240ms" }}>
@@ -70,7 +70,7 @@ export default async function Home() {
 
         <div className="rise lg:col-span-5" style={{ ["--d" as string]: "200ms" }}>
           <div className="overflow-hidden rounded-[20px]">
-            <ProductArt slug="classic-banana" imageUrl={products[0]?.imageUrl} className="aspect-[4/5] h-full w-full object-cover" />
+            <ProductArt slug={products[0]?.slug ?? "banana-butter-loaf"} imageUrl={products[0]?.imageUrl} className="aspect-[4/5] h-full w-full object-cover" />
           </div>
         </div>
       </section>
@@ -110,30 +110,34 @@ export default async function Home() {
       <section id="menu" className={cx(wrap, "scroll-mt-24 py-24 lg:py-32")}>
         <SectionHead
           eyebrow="The menu"
-          title="Banana cake, done properly"
-          body="Full box 8 x 8 in, half box 4 x 8 in. Cut how you like."
+          title="Loaves, spreads and snacks"
+          body="Add anything to the same order and collect it all on your bake day."
         />
         {products.length === 0 ? (
           <p className="mt-12 text-muted">The menu is being updated. Please check back soon.</p>
         ) : (
-          <ul className="mt-14 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((p) => (
+          byCategory(products).map((s) => (
+          <section key={s.key} aria-labelledby={`menu-${s.key}`} className="mt-16">
+          <h3 id={`menu-${s.key}`} className="border-t border-line pt-6 text-3xl">{s.title}</h3>
+          <ul className="mt-8 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+            {s.products.map((p) => (
               <li key={p.id} className="group">
                 <Link href="/order" className="block">
                   <div className="overflow-hidden rounded-[16px]">
                     <ProductArt
                       slug={p.slug}
+                      category={p.category}
                       imageUrl={p.imageUrl}
                       className="aspect-[4/5] h-auto w-full object-cover transition duration-700 group-hover:scale-[1.03]"
                     />
                   </div>
-                  <h3 className="mt-6 text-[26px] leading-tight">{p.name}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">{p.shortDesc}</p>
+                  <h4 className="mt-6 text-[26px] leading-tight">{p.name}</h4>
+                  {p.shortDesc && <p className="mt-2 text-[15px] leading-relaxed text-muted">{p.shortDesc}</p>}
                 </Link>
                 <dl className="mt-5 divide-y divide-line border-y border-line text-sm">
                   {p.variants.map((v) => (
                     <div key={v.id} className="flex justify-between py-2.5">
-                      <dt className="text-muted">{v.label}</dt>
+                      <dt className="text-muted">{v.label || "Price"}</dt>
                       <dd className="tabular-nums">{formatRM(v.priceCents)}</dd>
                     </div>
                   ))}
@@ -142,6 +146,8 @@ export default async function Home() {
               </li>
             ))}
           </ul>
+          </section>
+          ))
         )}
         <div className="mt-16 text-center">
           <Link href="/order" className={cx(btn.base, btn.secondary, "min-h-12 px-8")}>
@@ -153,11 +159,11 @@ export default async function Home() {
       {/* ---------- How it works ---------- */}
       <section id="how" className="scroll-mt-24 bg-surface py-24 lg:py-32">
         <div className={wrap}>
-          <SectionHead eyebrow="How it works" title="Three steps to a fresh box" />
+          <SectionHead eyebrow="How it works" title="Three steps to a fresh loaf" />
           <ol className="mt-14 grid gap-12 sm:grid-cols-3">
             {[
               ["Pick a bake day", "We bake Fridays, Saturdays and Sundays. Orders close at 11:59pm the night before."],
-              ["Choose your cakes", "Full or half boxes, cut how you like. Pay securely by FPX, card or e-wallet."],
+              ["Choose your bakes", "Full or half loaves, plus spreads and snacks. Pay securely by FPX, card or e-wallet."],
               ["Collect it fresh", `From ${OUTLET.name}, 10am to 5pm on your bake day. Riders welcome.`],
             ].map(([title, body], i) => (
               <li key={title} className="border-t border-ink/80 pt-6">
@@ -176,7 +182,7 @@ export default async function Home() {
       <section className={cx(wrap, "grid gap-12 py-24 lg:grid-cols-12 lg:gap-16 lg:py-32")}>
         <div className="lg:col-span-5">
           <div className="overflow-hidden rounded-[20px]">
-            <ProductArt slug="chocolate-banana" className="aspect-square h-auto w-full object-cover" />
+            <ProductArt slug="chocolate-banana-loaf" className="aspect-square h-auto w-full object-cover" />
           </div>
         </div>
         <div className="self-center lg:col-span-7">
@@ -186,7 +192,7 @@ export default async function Home() {
           </h2>
           <dl className="mt-10 divide-y divide-line border-y border-line">
             {[
-              ["Baked on your day", "Your cakes go in the oven on the bake day you choose, not days before."],
+              ["Baked on your day", "Your fresh bakes go in the oven on the bake day you choose, not days before."],
               ["Small, capped batches", "We limit how much we bake each day so every loaf gets the same care."],
               ["Ready when you arrive", "Boxed and labelled with your order number for a quick hand-over."],
             ].map(([t, b]) => (

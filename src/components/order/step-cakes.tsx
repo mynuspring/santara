@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
-import { unitsToFullCakes, type CatalogProduct, type Quote } from "@/lib/pricing";
+import { byCategory, shortLabel, unitsToFullCakes, type CatalogProduct, type Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { ProductArt } from "@/components/product-art";
 import { useDraft } from "./store";
@@ -19,19 +19,27 @@ interface Props {
 export function StepCakes({ products, day, quote, onNext, onBack }: Props) {
   const { bag, setQty, removeLine } = useDraft();
   const over = quote.capacityUnits > day.remainingUnits;
+  const sections = byCategory(products);
 
   return (
     <div>
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {products.map((p) => (
-          <ProductConfigurator key={p.id} product={p} />
-        ))}
-      </ul>
+      {sections.map((s) => (
+        <section key={s.key} aria-labelledby={`section-${s.key}`} className="mt-10 first:mt-0">
+          <h3 id={`section-${s.key}`} className="mb-4 text-2xl">
+            {s.title}
+          </h3>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {s.products.map((p) => (
+              <ProductConfigurator key={p.id} product={p} />
+            ))}
+          </ul>
+        </section>
+      ))}
 
       <div className="mt-8">
         <h3 className="text-xl">Your bag</h3>
         {bag.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">Nothing yet. Add a cake above.</p>
+          <p className="mt-2 text-sm text-muted">Nothing yet. Add something from the menu above.</p>
         ) : (
           <ul className="mt-3 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
             {bag.map((line, i) => {
@@ -60,7 +68,7 @@ export function StepCakes({ products, day, quote, onNext, onBack }: Props) {
         )}
         {over && (
           <p role="alert" className="mt-3 rounded-[var(--radius-input)] bg-danger-soft px-4 py-3 text-sm text-danger">
-            Only {unitsToFullCakes(day.remainingUnits)} full cakes (or {day.remainingUnits} half boxes) are left on this
+            Only {unitsToFullCakes(day.remainingUnits)} fresh bakes (or {day.remainingUnits} half loaves) are left on this
             day. Please reduce your bag or pick another day.
           </p>
         )}
@@ -101,20 +109,26 @@ function ProductConfigurator({ product }: { product: CatalogProduct }) {
 
   return (
     <li className={cx(card, "flex flex-col overflow-hidden")}>
-      <ProductArt slug={product.slug} imageUrl={product.imageUrl} className="h-28 w-full object-cover" />
+      <ProductArt slug={product.slug} category={product.category} imageUrl={product.imageUrl} className="h-28 w-full object-cover" />
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="text-lg">{product.name}</h3>
-        <p className="text-sm text-muted">{product.shortDesc}</p>
+        <h4 className="text-lg">{product.name}</h4>
+        {product.shortDesc && <p className="text-sm text-muted">{product.shortDesc}</p>}
 
-        <fieldset className="mt-3">
-          <legend className="text-xs font-bold uppercase tracking-wider text-muted">Size</legend>
-          <Chips
-            name={`${product.slug}-size`}
-            value={variant.id}
-            onChange={setVariantId}
-            options={product.variants.map((v) => ({ value: v.id, label: `${v.label.split(" (")[0]} · ${formatRM(v.priceCents)}` }))}
-          />
-        </fieldset>
+        {product.variants.length === 1 ? (
+          <p className="mt-2 text-sm text-muted">
+            {[variant.label, formatRM(variant.priceCents)].filter(Boolean).join(" · ")}
+          </p>
+        ) : (
+          <fieldset className="mt-3">
+            <legend className="text-xs font-bold uppercase tracking-wider text-muted">Size</legend>
+            <Chips
+              name={`${product.slug}-size`}
+              value={variant.id}
+              onChange={setVariantId}
+              options={product.variants.map((v) => ({ value: v.id, label: `${shortLabel(v.label)} · ${formatRM(v.priceCents)}` }))}
+            />
+          </fieldset>
+        )}
 
         {needsOption && (
           <fieldset className="mt-3">
@@ -140,7 +154,9 @@ function ProductConfigurator({ product }: { product: CatalogProduct }) {
           </fieldset>
         )}
 
-        <p className="mt-3 text-xs text-muted">Contains: {product.allergens.join(", ")}</p>
+        {product.allergens.length > 0 && (
+          <p className="mt-3 text-xs text-muted">Contains: {product.allergens.join(", ")}</p>
+        )}
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
           <QtyStepper value={qty} onChange={setQtyLocal} label={product.name} />
