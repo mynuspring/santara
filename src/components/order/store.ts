@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { BagLine } from "@/lib/pricing";
 
-export const STEPS = ["When", "Cakes", "Details", "Review"] as const;
+export const STEPS = ["When", "Items", "Details", "Review"] as const;
 export type StepIndex = 0 | 1 | 2 | 3;
 
 export interface Details {

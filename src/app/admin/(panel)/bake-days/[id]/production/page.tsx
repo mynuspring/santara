@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortLabel } from "@/lib/pricing";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/supabase/server";
 import { listOrders, productionTotals } from "@/lib/admin-data";
@@ -23,8 +24,7 @@ export default async function ProductionPage({
     .filter((o) => o.status !== "refunded")
     .sort((a, b) => a.orderNo.localeCompare(b.orderNo));
   const totals = productionTotals(orders);
-  const full = totals.filter((t) => t.size === "full").reduce((s, t) => s + t.qty, 0);
-  const half = totals.filter((t) => t.size !== "full").reduce((s, t) => s + t.qty, 0);
+  const items = totals.reduce((s, t) => s + t.qty, 0);
   const cutoffPassed = new Date(day.cutoff_at) <= new Date();
   const labels = view === "labels";
 
@@ -60,7 +60,7 @@ export default async function ProductionPage({
         {labels ? "Box labels" : "Baking list"} · {formatBakeDate(day.date, { year: true })}
       </h1>
       <p className="mt-1 text-sm text-muted">
-        {orders.length} paid orders · {full} full boxes · {half} half boxes.{" "}
+        {orders.length} paid orders · {items} items to pack.{" "}
         {cutoffPassed ? "Orders are closed, so this list is final." : `Orders close ${formatDateTime(day.cutoff_at)}; this list can still grow.`}
       </p>
 
@@ -69,7 +69,7 @@ export default async function ProductionPage({
           <table className="w-full text-sm">
             <thead className="bg-bg text-left text-xs uppercase tracking-wider text-muted">
               <tr>
-                <th className="px-4 py-3">Cake</th>
+                <th className="px-4 py-3">Item</th>
                 <th className="px-4 py-3">Size</th>
                 <th className="px-4 py-3">Option</th>
                 <th className="px-4 py-3">Cut</th>
@@ -80,7 +80,7 @@ export default async function ProductionPage({
               {totals.map((t, i) => (
                 <tr key={i}>
                   <td className="px-4 py-2 font-bold">{t.productName}</td>
-                  <td className="px-4 py-2">{t.variantLabel}</td>
+                  <td className="px-4 py-2">{t.variantLabel || "–"}</td>
                   <td className="px-4 py-2">{t.optionLabel ?? "–"}</td>
                   <td className="px-4 py-2">{t.cut ?? "–"}</td>
                   <td className="px-4 py-2 text-right text-lg font-bold">{t.qty}</td>
@@ -108,7 +108,8 @@ export default async function ProductionPage({
                   <p className="font-display text-xl">{o.orderNo}</p>
                   <p className="font-bold">{o.collectorName ?? o.customerName}</p>
                   <p className="mt-1">
-                    {i.productName} · {i.size === "full" ? "Full" : "Half"}
+                    {i.productName}
+                    {i.variantLabel && ` · ${shortLabel(i.variantLabel)}`}
                     {i.optionLabel && ` · ${i.optionLabel}`}
                     {i.cut && ` · ${i.cut}`}
                   </p>

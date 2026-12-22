@@ -1,51 +1,54 @@
--- Seed data for Santara Bakehouse.
--- PLACEHOLDER MENU: names and prices below are stand-ins until the owner confirms the real menu.
--- Safe to re-run: products upsert on slug, bake days skip dates that already exist.
+-- Seed data for Santara Bakehouse: the menu and the next bake days.
+-- Menu confirmed by the owner on 22 Dec 2026.
+-- Safe to re-run: items and bake days that already exist are left alone, so
+-- photos, prices and wording changed in the admin panel are never overwritten.
 
-insert into public.product (slug, name, short_desc, description, ingredients, allergens, sort) values
-  ('classic-banana', 'Classic Banana Cake',
-   'Soft, buttery and full of ripe banana.',
-   'Our everyday banana cake, baked the morning you collect it.',
-   'Ripe bananas, butter, eggs, flour, brown sugar, vanilla',
-   array['egg', 'dairy', 'gluten'], 1),
-  ('chocolate-banana', 'Chocolate Banana Cake',
-   'Banana cake with a generous chocolate layer.',
-   'Classic banana sponge with chocolate folded through and on top.',
-   'Ripe bananas, butter, eggs, flour, brown sugar, chocolate',
-   array['egg', 'dairy', 'gluten', 'soy'], 2),
-  ('walnut-banana', 'Walnut Banana Cake',
-   'Toasted walnuts and brown butter.',
-   'Brown butter banana cake with toasted walnuts.',
-   'Ripe bananas, brown butter, eggs, flour, brown sugar, walnuts',
-   array['egg', 'dairy', 'gluten', 'tree nuts'], 3)
-on conflict (slug) do update
-  set name = excluded.name, short_desc = excluded.short_desc, description = excluded.description,
-      ingredients = excluded.ingredients, allergens = excluded.allergens, sort = excluded.sort;
+insert into public.product (slug, name, category, sort) values
+  ('banana-butter-loaf',            'Banana Butter Loaf',              'fresh',   1),
+  ('chocolate-banana-loaf',         'Chocolate Banana Loaf',           'fresh',   2),
+  ('cempedak-loaf',                 'Cempedak Loaf',                   'fresh',   3),
+  ('santara-trio',                  'Santara Trio',                    'fresh',   4),
+  ('pandan-coconut-bun',            'Pandan Coconut Bun',              'fresh',   5),
+  ('pandan-chiffon-cake',           'Pandan Chiffon Cake',             'fresh',   6),
+  ('peanut-mochi',                  'Peanut Mochi',                    'fresh',   7),
+  ('strawberry-rosella-jam',        'Strawberry Rosella Jam',          'spreads', 1),
+  ('black-sesame-gula-melaka-spread', 'Black Sesame Gula Melaka Spread', 'spreads', 2),
+  ('mamas-pineapple-tarts',         'Mama''s Pineapple Tarts',         'snacks',  1),
+  ('onde-onde-gems',                'Onde Onde Gems',                  'snacks',  2),
+  ('pineapple-gems',                'Pineapple Gems',                  'snacks',  3),
+  ('gula-melaka-brittles',          'Gula Melaka Brittles',            'snacks',  4),
+  ('sea-salt-chocolate-cookies',    'Sea Salt Chocolate Cookies',      'snacks',  5)
+on conflict (slug) do nothing;
 
--- Full box = 2 capacity units, half box = 1.
-insert into public.product_variant (product_id, size, label, price_cents, capacity_units, cut_options, sort)
-select p.id, v.size, v.label, v.price_cents, v.units, v.cuts, v.sort
+-- Fresh bakes use the day's capacity: 2 units each, a half loaf 1. Spreads and snacks use none.
+-- An empty label means the item is sold one way and needs no size wording.
+insert into public.product_variant (product_id, size, label, price_cents, capacity_units, sort)
+select p.id, v.size, v.label, v.price_cents, v.units, v.sort
 from public.product p
 join (values
-  ('classic-banana',   'full', 'Full box (8 x 8 in)', 6800, 2, array['16 pieces', '9 pieces', 'Uncut'], 1),
-  ('classic-banana',   'half', 'Half box (4 x 8 in)', 3600, 1, array[]::text[], 2),
-  ('chocolate-banana', 'full', 'Full box (8 x 8 in)', 7800, 2, array['16 pieces', '9 pieces', 'Uncut'], 1),
-  ('chocolate-banana', 'half', 'Half box (4 x 8 in)', 4200, 1, array[]::text[], 2),
-  ('walnut-banana',    'full', 'Full box (8 x 8 in)', 8500, 2, array['16 pieces', '9 pieces', 'Uncut'], 1),
-  ('walnut-banana',    'half', 'Half box (4 x 8 in)', 4600, 1, array[]::text[], 2)
-) as v(slug, size, label, price_cents, units, cuts, sort) on v.slug = p.slug
-on conflict (product_id, size) do update
-  set label = excluded.label, price_cents = excluded.price_cents,
-      capacity_units = excluded.capacity_units, cut_options = excluded.cut_options, sort = excluded.sort;
+  ('banana-butter-loaf',    'half',   'Half loaf',  2000, 1, 1),
+  ('banana-butter-loaf',    'full',   'Full loaf',  3890, 2, 2),
+  ('chocolate-banana-loaf', 'half',   'Half loaf',  2250, 1, 1),
+  ('chocolate-banana-loaf', 'full',   'Full loaf',  4390, 2, 2),
+  ('cempedak-loaf',         'half',   'Half loaf',  3000, 1, 1),
+  ('cempedak-loaf',         'full',   'Full loaf',  5890, 2, 2),
+  ('santara-trio',          'full',   'Full loaf',  4890, 2, 1),
+  ('pandan-coconut-bun',    'single', '3 pieces',   1290, 2, 1),
+  ('pandan-chiffon-cake',   'single', '',           1580, 2, 1),
+  ('peanut-mochi',          'single', '4 pieces',   1390, 2, 1),
+  ('strawberry-rosella-jam',          'single', 'Bottle', 890, 0, 1),
+  ('black-sesame-gula-melaka-spread', 'single', 'Bottle', 890, 0, 1),
+  ('mamas-pineapple-tarts',      'single', 'Box',  2290, 0, 1),
+  ('onde-onde-gems',             'single', '',     1990, 0, 1),
+  ('pineapple-gems',             'single', '',     1990, 0, 1),
+  ('gula-melaka-brittles',       'single', '',     2690, 0, 1),
+  ('sea-salt-chocolate-cookies', 'single', '',     2690, 0, 1)
+) as v(slug, size, label, price_cents, units, sort) on v.slug = p.slug
+on conflict (product_id, size) do nothing;
 
-insert into public.product_option (product_id, option_group, code, label, description, sort)
-select p.id, 'chocolate', o.code, o.label, o.descr, o.sort
-from public.product p
-join (values
-  ('chocolate-banana', 'milk', 'Milk chocolate', 'Sweeter and creamy', 1),
-  ('chocolate-banana', 'dark', 'Dark chocolate', 'Less sweet, 70% cocoa', 2)
-) as o(slug, code, label, descr, sort) on o.slug = p.slug
-on conflict (product_id, option_group, code) do nothing;
+-- Retire the sample menu used before launch. Hidden, not deleted: early orders point at it.
+update public.product set is_active = false
+where slug in ('classic-banana', 'chocolate-banana', 'walnut-banana') and is_active;
 
 -- The next 6 Fridays, Saturdays and Sundays (outlet pick-up days).
 -- Capacity (1,000 units = 500 cakes), cut-off (11:59pm MYT the day before) and

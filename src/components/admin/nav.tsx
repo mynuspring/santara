@@ -10,7 +10,7 @@ const LINKS = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/bake-days", label: "Bake days" },
-  { href: "/admin/products", label: "Cakes" },
+  { href: "/admin/products", label: "Menu" },
 ];
 
 export function AdminNav() {

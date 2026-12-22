@@ -81,7 +81,7 @@ function WizardInner({ products, days }: WizardProps) {
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-32 pt-8 lg:px-6 lg:pb-16">
-      <h1 className="text-3xl lg:text-4xl">Order your cakes</h1>
+      <h1 className="text-3xl lg:text-4xl">Place your order</h1>
 
       <nav aria-label="Order steps" className="mt-6">
         <ol className="grid grid-cols-4 gap-2">
@@ -115,7 +115,7 @@ function WizardInner({ products, days }: WizardProps) {
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <section className="lg:col-span-8" aria-labelledby="step-heading">
           <h2 id="step-heading" ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl focus:outline-none focus-visible:outline-none">
-            {["When would you like to collect?", "Choose your cakes", "Your details", "Review and pay"][current]}
+            {["When would you like to collect?", "Choose your bakes", "Your details", "Review and pay"][current]}
           </h2>
           {notice && (
             <p role="status" className="mt-4 rounded-[var(--radius-input)] bg-accent-soft px-4 py-3 text-sm">

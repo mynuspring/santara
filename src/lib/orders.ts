@@ -22,8 +22,8 @@ export function statusPath(orderNo: string, viewToken: string): string {
 export function describeItems(q: Pick<Quote, "lines">): string {
   return q.lines
     .map((l) => {
-      const extras = [l.optionLabel, l.cut].filter(Boolean).join(", ");
-      return `${l.qty} x ${l.productName} (${l.variantLabel}${extras ? `, ${extras}` : ""})`;
+      const details = [l.variantLabel, l.optionLabel, l.cut].filter(Boolean).join(", ");
+      return `${l.qty} x ${l.productName}${details ? ` (${details})` : ""}`;
     })
     .join("\n");
 }

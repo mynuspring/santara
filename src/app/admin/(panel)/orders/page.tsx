@@ -3,6 +3,7 @@ import { listAdminBakeDays, listOrders } from "@/lib/admin-data";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
 import { StatusBadge, statusLabel } from "@/components/admin/status-badge";
+import { shortLabel } from "@/lib/pricing";
 import { btn, cx, input } from "@/components/ui/styles";
 
 const STATUSES = ["paid_all", "pending_payment", "paid", "paid_overbooked", "in_production", "ready", "completed", "expired", "cancelled"];
@@ -65,7 +66,7 @@ export default async function OrdersPage({
               <th className="px-4 py-3">Order</th>
               <th className="px-4 py-3">Bake day</th>
               <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Cakes</th>
+              <th className="px-4 py-3">Items</th>
               <th className="px-4 py-3 text-right">Total</th>
               <th className="px-4 py-3">Status</th>
             </tr>
@@ -88,7 +89,7 @@ export default async function OrdersPage({
                 <td className="px-4 py-3">
                   {o.items.map((i, k) => (
                     <span key={k} className="block">
-                      {i.qty} × {i.productName} ({i.size})
+                      {i.qty} × {i.productName}{i.variantLabel && ` (${shortLabel(i.variantLabel)})`}
                     </span>
                   ))}
                 </td>

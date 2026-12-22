@@ -36,7 +36,7 @@ export function productionTotals(orders: { items: ProductionItem[] }[]): Product
       map.set(key, row);
     }
   }
-  const sizeOrder: Record<string, number> = { full: 0, half: 1, bundle: 2 };
+  const sizeOrder: Record<string, number> = { full: 0, half: 1, bundle: 2, single: 3 };
   return [...map.values()].sort(
     (a, b) =>
       a.productName.localeCompare(b.productName) ||

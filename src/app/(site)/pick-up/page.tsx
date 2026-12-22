@@ -5,7 +5,7 @@ import { btn, card, cx } from "@/components/ui/styles";
 
 export const metadata: Metadata = {
   title: "Pick-up and riders",
-  description: "Collect your Santara banana cakes in Kuala Lumpur, Friday to Sunday 10am to 5pm, or send a rider.",
+  description: "Collect your Santara order in Kuala Lumpur, Friday to Sunday 10am to 5pm, or send a rider.",
 };
 
 const FAQ = [
@@ -21,7 +21,7 @@ export default function PickUpPage() {
     <div className="mx-auto max-w-[900px] px-4 py-12 lg:px-6">
       <h1 className="text-4xl lg:text-5xl">Pick-up and riders</h1>
       <p className="mt-4 text-lg text-muted">
-        Santara is pick-up only. Collect your cakes fresh on your bake day, or send a rider.
+        Santara is pick-up only. Collect your order fresh on your bake day, or send a rider.
       </p>
 
       <div className={cx(card, "mt-8 p-6")}>

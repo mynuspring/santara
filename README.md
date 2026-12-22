@@ -3,7 +3,7 @@
 Ordering website for Santara Bakehouse banana cakes. Customers pick a bake day, build a bag of cakes, pay through HitPay and collect from the outlet.
 
 - **Pick-up only** at 17 Ground Floor, Jalan Balai Polis, 50000 Kuala Lumpur, Friday to Sunday, 10am to 5pm. No delivery. Customers may send their own Lalamove or Grab rider with the order number.
-- **Bake days** default to Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: full box = 2, half box = 1).
+- **Bake days** default to Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: fresh bake = 2, half loaf = 1, spreads and snacks = 0).
 - **Orders close at 11:59pm MYT the day before** each bake day.
 
 Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, HitPay hosted checkout, Vercel.
@@ -13,7 +13,7 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, H
 | Area | Where |
 | --- | --- |
 | Database schema, capacity and payment rules | `supabase/migrations/` |
-| Sample menu and the next 6 bake days | `supabase/seed.sql` |
+| Menu and the next 6 bake days | `supabase/seed.sql` |
 | Database tests (capacity, cut-off, idempotent payment) | `supabase/tests/capacity.sql` |
 | Pricing (pure, shared by server and browser) | `src/lib/pricing.ts` |
 | Order creation, capacity hold, HitPay request | `src/lib/orders.ts`, `POST /api/orders` |
@@ -133,7 +133,11 @@ Defaults live in the `setting` table (`default_capacity_units`, `cutoff_days_bef
 
 ### Menu
 
-The seeded menu is a **placeholder** (names and prices to be confirmed). Edit `product`, `product_variant` and `product_option` in Supabase, or change `supabase/seed.sql` and re-run it (it upserts by slug). Prices are in sen: RM 68.00 = `6800`. Price changes never alter existing orders, which keep a snapshot.
+The menu has three sections: Freshly Baked, Spreads, and Cookies & Snacks. Change items, prices and photos in `/admin/products`. `supabase/seed.sql` only adds items that are missing, so re-running it never overwrites admin changes.
+
+Each item is sold as a half and/or full size, or in one size (a bottle, a box, 3 pieces). Only Freshly Baked items use the day's capacity: 2 units each, 1 for a half loaf. Spreads and snacks use none.
+
+Prices are in sen: RM 38.90 = `3890`. Price changes never alter existing orders, which keep a snapshot.
 
 ### WhatsApp
 

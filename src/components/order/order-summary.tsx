@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
-import type { Quote } from "@/lib/pricing";
+import { shortLabel, type Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate } from "@/lib/time";
 import type { StepIndex } from "./store";
@@ -36,7 +36,7 @@ export function OrderSummary({ day, quote, onEdit }: Props) {
           className="flex min-h-14 w-full items-center justify-between px-4"
         >
           <span className="text-sm">
-            {day ? formatBakeDate(day.date) : "No day yet"} · {quote.cakeCount} {quote.cakeCount === 1 ? "cake" : "cakes"}
+            {day ? formatBakeDate(day.date) : "No day yet"} · {quote.itemCount} {quote.itemCount === 1 ? "item" : "items"}
           </span>
           <span className="flex items-center gap-2 font-bold">
             {formatRM(quote.totalCents)}
@@ -62,7 +62,7 @@ function SummaryBody({ day, quote, onEdit }: Props) {
         {day ? formatBakeDate(day.date, { year: true }) : "Not chosen"}
       </Row>
       <Row label="Get it">Pick-up at the outlet</Row>
-      <Row label="Cakes" onEdit={day ? () => onEdit(1) : undefined}>
+      <Row label="Items" onEdit={day ? () => onEdit(1) : undefined}>
         {quote.lines.length === 0 ? (
           "None yet"
         ) : (
@@ -72,7 +72,7 @@ function SummaryBody({ day, quote, onEdit }: Props) {
                 <span>
                   {l.qty} × {l.productName}
                   <span className="block text-xs text-muted">
-                    {[l.variantLabel.split(" (")[0], l.optionLabel, l.cut].filter(Boolean).join(" · ")}
+                    {[shortLabel(l.variantLabel), l.optionLabel, l.cut].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span>{formatRM(l.lineTotalCents)}</span>

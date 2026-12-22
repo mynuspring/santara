@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { listAdminProducts } from "@/lib/admin-products";
 import { formatRM } from "@/lib/money";
+import { CATEGORIES, shortLabel } from "@/lib/pricing";
 import { btn, cx } from "@/components/ui/styles";
 
-export const metadata = { title: "Cakes" };
+export const metadata = { title: "Menu" };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const [products, sp] = await Promise.all([listAdminProducts(), searchParams]);
@@ -11,16 +12,16 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl">Cakes</h1>
-          <p className="mt-1 text-sm text-muted">The menu customers see. Changes show in the shop straight away.</p>
+          <h1 className="text-3xl">Menu</h1>
+          <p className="mt-1 text-sm text-muted">What customers see. Changes show in the shop straight away.</p>
         </div>
         <Link href="/admin/products/new" className={cx(btn.base, btn.primary)}>
-          Add a cake
+          Add an item
         </Link>
       </div>
       {sp.deleted && (
         <p role="status" className="mt-4 text-sm text-leaf">
-          Cake deleted.
+          Item deleted.
         </p>
       )}
 
@@ -28,9 +29,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <table className="w-full min-w-[680px] text-sm">
           <thead className="bg-bg text-left text-xs uppercase tracking-wider text-muted">
             <tr>
-              <th className="px-4 py-3">Cake</th>
-              <th className="px-4 py-3">Full box</th>
-              <th className="px-4 py-3">Half box</th>
+              <th className="px-4 py-3">Item</th>
+              <th className="px-4 py-3">Section</th>
+              <th className="px-4 py-3">Prices</th>
               <th className="px-4 py-3">In shop</th>
               <th className="px-4 py-3">
                 <span className="sr-only">Edit</span>
@@ -39,8 +40,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           </thead>
           <tbody className="divide-y divide-line">
             {products.map((p) => {
-              const full = p.variants.find((v) => v.size === "full");
-              const half = p.variants.find((v) => v.size === "half");
+              const sold = p.variants.filter((v) => v.isActive);
               return (
                 <tr key={p.id} className="align-middle">
                   <td className="px-4 py-3">
@@ -61,8 +61,15 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">{full?.isActive ? formatRM(full.priceCents) : <span className="text-muted">Not sold</span>}</td>
-                  <td className="px-4 py-3">{half?.isActive ? formatRM(half.priceCents) : <span className="text-muted">Not sold</span>}</td>
+                  <td className="px-4 py-3">{CATEGORIES.find((c) => c.key === p.category)?.title}</td>
+                  <td className="px-4 py-3">
+                    {sold.map((v) => (
+                      <span key={v.id} className="block">
+                        {formatRM(v.priceCents)} {v.label && <span className="text-muted">{shortLabel(v.label)}</span>}
+                      </span>
+                    ))}
+                    {sold.length === 0 && <span className="text-muted">Not sold</span>}
+                  </td>
                   <td className="px-4 py-3">
                     {p.isActive ? (
                       <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-leaf">Showing</span>
@@ -86,7 +93,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             {products.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-muted">
-                  No cakes yet. Add your first one.
+                  No items yet. Add your first one.
                 </td>
               </tr>
             )}
