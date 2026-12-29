@@ -43,7 +43,7 @@ export function BagLabel({ data, large }: { data: BagLabelData; large: boolean }
         <div className="flex justify-between gap-[3mm]">
           <div className="min-w-0 flex-1">
             <p className={large ? "text-[12pt]" : "text-[8pt]"}>{o.isTest ? <strong>TEST, not a real order</strong> : `Santara · ${prefix}`}</p>
-            {/* The number restarts daily, so the day is printed large enough to read out too. */}
+            {/* The number restarts for each bake day, so the day is printed large enough to read out too. */}
             <p className={cx("whitespace-nowrap font-bold leading-none", large ? "text-[46pt]" : items.compact ? "text-[20pt]" : "text-[28pt]")}>
               <span className={large ? "block text-[20pt]" : items.compact ? "text-[13pt]" : "text-[17pt]"}>{day}-</span>
               {no}

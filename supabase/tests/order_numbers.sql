@@ -3,21 +3,41 @@ begin;
 
 do $$
 declare
-  v_today text := to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYMMDD');
-  v_day date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+  v_date date := current_date + 500;
+  v_day uuid;
+  v_next uuid;
+  v_variant uuid;
+  p jsonb;
 begin
   delete from order_no_counter;
-  insert into order_no_counter values ('SNT', v_day - 1, 57);
+  insert into bake_day (date, capacity_units, cutoff_at, status)
+  values (v_date, 100, now() + interval '1 day', 'open') returning id into v_day;
+  insert into bake_day (date, capacity_units, cutoff_at, status)
+  values (v_date + 1, 100, now() + interval '1 day', 'open') returning id into v_next;
+  select v.id into v_variant from product_variant v limit 1;
+  p := jsonb_build_object(
+    'bake_day_id', v_day, 'phone_e164', '+60128880009', 'name', 'Zznumber Buyer', 'view_token_hash', 'h',
+    'subtotal_cents', 100, 'total_cents', 100, 'capacity_units', 1,
+    'items', jsonb_build_array(jsonb_build_object(
+      'variant_id', v_variant, 'product_name', 'Cake', 'variant_label', 'Full', 'size', 'full',
+      'qty', 1, 'unit_price_cents', 100, 'line_total_cents', 100, 'capacity_units', 1)));
 
-  assert next_order_no('SNT') = 'SNT-' || v_today || '-0001', 'starts again each day';
-  assert next_order_no('SNT') = 'SNT-' || v_today || '-0002', 'then counts up';
-  assert next_order_no('TEST') = 'TEST-' || v_today || '-0001', 'test orders count separately';
+  assert create_order(p)->>'order_no' = 'SNT-' || to_char(v_date, 'YYMMDD') || '-0001', 'dated by bake day';
+  assert create_order(p || jsonb_build_object('bake_day_id', v_next))->>'order_no'
+       = 'SNT-' || to_char(v_date + 1, 'YYMMDD') || '-0001', 'each bake day counts separately';
+  assert create_order(p)->>'order_no' = 'SNT-' || to_char(v_date, 'YYMMDD') || '-0002', 'then counts up';
+  assert create_order(p || '{"is_test": true}')->>'order_no'
+       = 'TEST-' || to_char(v_date, 'YYMMDD') || '-0001', 'test orders count separately';
 
-  update order_no_counter set last_no = 9999 where prefix = 'SNT' and day = v_day;
-  assert next_order_no('SNT') = 'SNT-' || v_today || '-10000', 'past 9999 it grows instead of repeating';
+  -- A date already used by the old numbering (day placed) carries on, so no number repeats
+  update order_no_counter set last_no = 57 where prefix = 'SNT' and day = v_date;
+  assert create_order(p)->>'order_no' = 'SNT-' || to_char(v_date, 'YYMMDD') || '-0058', 'carries on';
 
-  assert not has_function_privilege('anon', 'next_order_no(text)', 'execute');
-  assert not has_function_privilege('authenticated', 'next_order_no(text)', 'execute');
+  update order_no_counter set last_no = 9999 where prefix = 'SNT' and day = v_date;
+  assert next_order_no('SNT', v_date) like '%-10000', 'past 9999 it grows instead of repeating';
+
+  assert not has_function_privilege('anon', 'next_order_no(text,date)', 'execute');
+  assert not has_function_privilege('authenticated', 'next_order_no(text,date)', 'execute');
   raise notice 'All order number tests passed';
 end $$;
 
