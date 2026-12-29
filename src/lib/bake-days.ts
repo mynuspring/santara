@@ -9,6 +9,8 @@ export interface BakeDay {
   cutoffAt: string;
   pickupStart: string;
   pickupEnd: string;
+  /** Length of each pick-up time */
+  slotMinutes: number;
   capacityUnits: number;
   remainingUnits: number;
   isOrderable: boolean;
@@ -21,6 +23,7 @@ interface Row {
   cutoff_at: string;
   pickup_start: string;
   pickup_end: string;
+  slot_minutes: number;
   capacity_units: number;
   remaining_units: number;
   is_orderable: boolean;
@@ -38,6 +41,7 @@ export async function listBakeDays(days = 60): Promise<BakeDay[]> {
     cutoffAt: r.cutoff_at,
     pickupStart: r.pickup_start,
     pickupEnd: r.pickup_end,
+    slotMinutes: r.slot_minutes,
     capacityUnits: r.capacity_units,
     remainingUnits: r.remaining_units,
     isOrderable: r.is_orderable,

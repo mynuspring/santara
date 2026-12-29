@@ -14,19 +14,28 @@ export interface AdminBakeDay {
   cutoffAt: string;
   pickupStart: string;
   pickupEnd: string;
+  slotMinutes: number;
+  /** Set by hand, so it doesn't follow the weekly default */
+  isSpecial: boolean;
   capacityUnits: number;
   usedUnits: number;
   paidOrders: number;
   pendingOrders: number;
+  /** Any order at all, test orders included */
+  hasOrders: boolean;
   revenueCents: number;
   note: string | null;
 }
 
-/** Bake days in a date range with sales figures. */
-export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addDays(todayMY(), 90)): Promise<AdminBakeDay[]> {
+/** Bake days in a date range with sales figures. Closed days nobody ordered for are left out unless asked for. */
+export async function listAdminBakeDays(
+  from = addDays(todayMY(), -7),
+  to = addDays(todayMY(), 90),
+  opts: { withEmptyClosed?: boolean } = {},
+): Promise<AdminBakeDay[]> {
   const { data: days, error } = await db()
     .from("bake_day")
-    .select("id, date, status, cutoff_at, pickup_start, pickup_end, capacity_units, note")
+    .select("id, date, status, cutoff_at, pickup_start, pickup_end, slot_minutes, is_special, capacity_units, note")
     .gte("date", from)
     .lte("date", to)
     .order("date");
@@ -35,14 +44,14 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
 
   const { data: orders, error: e2 } = await db()
     .from("orders")
-    .select("bake_day_id, status, capacity_units, total_cents, refunded_cents, hold_expires_at")
-    .in("bake_day_id", days.map((d) => d.id))
-    .eq("is_test", false);
+    .select("bake_day_id, status, capacity_units, total_cents, refunded_cents, hold_expires_at, is_test")
+    .in("bake_day_id", days.map((d) => d.id));
   if (e2) throw new Error(e2.message);
 
   const now = Date.now();
-  return days.map((d) => {
-    const mine = (orders ?? []).filter((o) => o.bake_day_id === d.id);
+  const list = days.map((d) => {
+    const all = (orders ?? []).filter((o) => o.bake_day_id === d.id);
+    const mine = all.filter((o) => !o.is_test);
     const paid = mine.filter((o) => (PAID_STATUSES as readonly string[]).includes(o.status));
     const held = mine.filter(
       (o) => o.status === "pending_payment" && o.hold_expires_at && new Date(o.hold_expires_at).getTime() > now,
@@ -54,14 +63,18 @@ export async function listAdminBakeDays(from = addDays(todayMY(), -7), to = addD
       cutoffAt: d.cutoff_at,
       pickupStart: d.pickup_start,
       pickupEnd: d.pickup_end,
+      slotMinutes: d.slot_minutes,
+      isSpecial: d.is_special,
       capacityUnits: d.capacity_units,
       usedUnits: [...paid, ...held].reduce((s, o) => s + o.capacity_units, 0),
       paidOrders: paid.length,
       pendingOrders: held.length,
+      hasOrders: all.length > 0,
       revenueCents: paid.reduce((s, o) => s + o.total_cents - o.refunded_cents, 0),
       note: d.note,
     };
   });
+  return opts.withEmptyClosed ? list : list.filter((d) => d.hasOrders || !["closed", "cancelled"].includes(d.status));
 }
 
 export interface AdminOrderRow {

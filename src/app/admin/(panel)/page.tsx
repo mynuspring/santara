@@ -63,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {days.length === 0 ? (
         <p className="mt-2 text-muted">
           No upcoming bake days.{" "}
-          {isOwner && <Link href="/admin/bake-days" className="font-bold text-primary underline">Add some</Link>}
+          {isOwner && <Link href="/admin/bake-days" className="font-bold text-primary underline">Set the weekly default</Link>}
         </p>
       ) : (
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

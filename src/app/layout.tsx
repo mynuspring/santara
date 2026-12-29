@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     template: "%s | Santara Bakehouse",
   },
   description:
-    "Order banana loaves, spreads and snacks, baked fresh for your chosen day. Collect from our Kuala Lumpur outlet, Friday to Sunday.",
+    "Order banana loaves, spreads and snacks, baked fresh for your chosen day. Collect from our Kuala Lumpur outlet.",
   openGraph: {
     siteName: "Santara Bakehouse",
     locale: "en_MY",

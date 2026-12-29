@@ -1,4 +1,4 @@
--- Seed data for Santara Bakehouse: the menu and the next bake days.
+-- Seed data for Santara Bakehouse: the menu and the coming bake days.
 -- Menu confirmed by the owner on 22 Dec 2026.
 -- Safe to re-run: items and bake days that already exist are left alone, so
 -- photos, prices and wording changed in the admin panel are never overwritten.
@@ -50,17 +50,6 @@ on conflict (product_id, size) do nothing;
 update public.product set is_active = false
 where slug in ('classic-banana', 'chocolate-banana', 'walnut-banana') and is_active;
 
--- The next 6 Fridays, Saturdays and Sundays (outlet pick-up days).
--- Capacity (1,000 units = 500 cakes), cut-off (11:59pm MYT the day before) and
--- pick-up hours (10am to 5pm) come from settings via the bake_day trigger.
-insert into public.bake_day (date, status)
-select d::date, 'open'
-from generate_series(
-  (now() at time zone 'Asia/Kuala_Lumpur')::date + 1,
-  (now() at time zone 'Asia/Kuala_Lumpur')::date + 30,
-  interval '1 day'
-) as d
-where extract(isodow from d) in (5, 6, 7)
-order by d
-limit 6
-on conflict (date) do nothing;
+-- The coming bake days, from the weekly default in settings (Friday to Sunday, 1,000 units = 500 cakes,
+-- cut-off 11:59pm MYT the day before, pick-up 10am to 5pm).
+select public.sync_bake_days();

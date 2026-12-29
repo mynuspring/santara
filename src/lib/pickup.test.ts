@@ -20,15 +20,21 @@ describe("pickupStage", () => {
 });
 
 describe("pick-up times", () => {
-  it("offers one-hour times inside the day's hours", () => {
-    const slots = pickupSlots("10:00:00", "17:00:00");
+  it("offers times inside the day's hours", () => {
+    const slots = pickupSlots("10:00:00", "17:00:00", 60);
     expect(slots).toHaveLength(7);
     expect(slots[0]).toEqual({ from: "10:00", to: "11:00" });
     expect(slots[6]).toEqual({ from: "16:00", to: "17:00" });
-    expect(pickupSlots("10:30", "12:00")).toEqual([
+    expect(pickupSlots("10:30", "12:00", 60)).toEqual([
       { from: "10:30", to: "11:30" },
       { from: "11:30", to: "12:00" },
     ]);
+  });
+
+  it("follows the day's interval", () => {
+    const slots = pickupSlots("10:00", "17:00", 30);
+    expect(slots).toHaveLength(14);
+    expect(slots[1]).toEqual({ from: "10:30", to: "11:00" });
   });
 
   it("sorts by time, with untimed orders last", () => {
