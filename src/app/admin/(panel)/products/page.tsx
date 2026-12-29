@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/staff";
 import { listAdminProducts } from "@/lib/admin-products";
 import { formatRM } from "@/lib/money";
-import { CATEGORIES, shortLabel } from "@/lib/pricing";
+import { CATEGORIES, SST_PERCENT, shortLabel } from "@/lib/pricing";
 import { btn, cx } from "@/components/ui/styles";
 
 export const metadata = { title: "Menu" };
@@ -15,7 +15,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl">Menu</h1>
-          <p className="mt-1 text-sm text-muted">What customers see. Changes show in the shop straight away.</p>
+          <p className="mt-1 text-sm text-muted">What customers see. Prices are before SST. Changes show in the shop straight away.</p>
         </div>
         <Link href="/admin/products/new" className={cx(btn.base, btn.primary)}>
           Add an item
@@ -34,6 +34,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <th className="px-4 py-3">Item</th>
               <th className="px-4 py-3">Section</th>
               <th className="px-4 py-3">Prices</th>
+              <th className="px-4 py-3">SST</th>
               <th className="px-4 py-3">In shop</th>
               <th className="px-4 py-3">
                 <span className="sr-only">Edit</span>
@@ -72,6 +73,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     ))}
                     {sold.length === 0 && <span className="text-muted">Not sold</span>}
                   </td>
+                  <td className="px-4 py-3">{p.sstApplies ? `${SST_PERCENT}%` : <span className="font-bold">No SST</span>}</td>
                   <td className="px-4 py-3">
                     {p.isActive ? (
                       <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-leaf">Showing</span>

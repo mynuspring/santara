@@ -34,6 +34,7 @@ export interface AdminProduct {
   ingredients: string;
   allergens: string[];
   imageUrl: string | null;
+  sstApplies: boolean;
   availableFrom: string | null;
   availableUntil: string | null;
   isActive: boolean;
@@ -57,6 +58,7 @@ interface Row {
   ingredients: string;
   allergens: string[];
   image_url: string | null;
+  sst_applies: boolean;
   available_from: string | null;
   available_until: string | null;
   is_active: boolean;
@@ -76,6 +78,7 @@ function toProduct(p: Row): AdminProduct {
     ingredients: p.ingredients,
     allergens: p.allergens,
     imageUrl: p.image_url,
+    sstApplies: p.sst_applies,
     availableFrom: p.available_from,
     availableUntil: p.available_until,
     isActive: p.is_active,

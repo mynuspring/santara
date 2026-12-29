@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { BakeDay } from "@/lib/bake-days";
-import { byCategory, shortLabel, unitsToFullCakes, type CatalogProduct, type Quote } from "@/lib/pricing";
+import { byCategory, SST_PERCENT, shortLabel, unitsToFullCakes, type CatalogProduct, type Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { ProductArt } from "@/components/product-art";
 import { useDraft } from "./store";
@@ -23,6 +23,11 @@ export function StepCakes({ products, day, quote, onNext, onBack }: Props) {
 
   return (
     <div>
+      {products.some((p) => p.sstApplies) && (
+        <p className="mb-6 text-sm text-muted">
+          Prices are before {SST_PERCENT}% SST, which is added to your total{products.every((p) => p.sstApplies) ? "" : " except on items marked No SST"}.
+        </p>
+      )}
       {sections.map((s) => (
         <section key={s.key} aria-labelledby={`section-${s.key}`} className="mt-10 first:mt-0">
           <h3 id={`section-${s.key}`} className="mb-4 text-2xl">
@@ -113,6 +118,7 @@ function ProductConfigurator({ product }: { product: CatalogProduct }) {
       <div className="flex flex-1 flex-col p-4">
         <h4 className="text-lg">{product.name}</h4>
         {product.shortDesc && <p className="text-sm text-muted">{product.shortDesc}</p>}
+        {!product.sstApplies && <p className="text-xs font-bold text-leaf">No SST</p>}
 
         {product.variants.length === 1 ? (
           <p className="mt-2 text-sm text-muted">

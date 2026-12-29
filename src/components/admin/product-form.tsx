@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { deleteProduct, saveProduct } from "@/app/admin/(panel)/products/actions";
 import type { AdminProduct, AdminSize } from "@/lib/admin-products";
-import { CATEGORIES } from "@/lib/pricing";
+import { CATEGORIES, SST_PERCENT } from "@/lib/pricing";
 import { btn, card, cx, input } from "@/components/ui/styles";
 
 const OPTION_ROWS = 8;
@@ -114,6 +114,13 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
             <input type="checkbox" name="isActive" defaultChecked={product?.isActive ?? true} className="size-4 accent-[var(--color-primary)]" />
             Show in the shop
           </label>
+          <div>
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" name="sstApplies" defaultChecked={product?.sstApplies ?? true} className="size-4 accent-[var(--color-primary)]" />
+              Charge {SST_PERCENT}% SST
+            </label>
+            <p className={hint}>Added on top of the price at checkout, for every size. Untick for an item without SST.</p>
+          </div>
           <div>
             <label htmlFor="sort" className={label}>Menu position</label>
             <input id="sort" name="sort" type="number" min={0} max={999} defaultValue={product?.sort ?? 10} className={cx(input, "w-28")} />

@@ -1,4 +1,5 @@
 import "server-only";
+import { netSalesCents } from "@/lib/pricing";
 import { db } from "@/lib/supabase/server";
 import { PAID_STATUSES } from "@/lib/admin-data";
 import { customerSearch, summarisePurchases, type CustomerSort, type CustomerView } from "@/lib/customers";
@@ -53,7 +54,7 @@ export async function getCustomer(id: string) {
     db()
       .from("orders")
       .select(
-        "order_no, status, total_cents, refunded_cents, created_at, paid_at, bake_day!inner (date), " +
+        "order_no, status, total_cents, refunded_cents, sst_cents, created_at, paid_at, bake_day!inner (date), " +
           "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty)",
       )
       .eq("customer_id", id)
@@ -68,7 +69,9 @@ export async function getCustomer(id: string) {
     status: o.status as string,
     // Fully refunded orders are not purchases
     paid: (PAID_STATUSES as readonly string[]).includes(o.status) && (o.refunded_cents === 0 || o.refunded_cents < o.total_cents),
-    /** After refunds */
+    /** After refunds, without SST, like the customer list and Analytics */
+    salesCents: netSalesCents(o),
+    /** What they paid, after refunds */
     totalCents: (o.total_cents - o.refunded_cents) as number,
     refundedCents: o.refunded_cents as number,
     createdAt: o.created_at as string,
@@ -88,6 +91,6 @@ export async function getCustomer(id: string) {
     email: c.email as string | null,
     marketingOptIn: c.marketing_opt_in as boolean,
     orders,
-    summary: summarisePurchases(orders),
+    summary: summarisePurchases(orders.map((o) => ({ ...o, totalCents: o.salesCents }))),
   };
 }

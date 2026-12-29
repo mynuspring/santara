@@ -15,7 +15,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const s = c.summary;
   const stats: [string, string][] = [
     ["Paid orders", String(s.orderCount)],
-    ["Total spent", formatRM(s.spentCents)],
+    ["Total spent, before SST", formatRM(s.spentCents)],
     ["Average order", s.orderCount ? formatRM(s.averageCents) : "–"],
     ["Last purchase", s.lastBoughtAt ? formatDate(s.lastBoughtAt) : "–"],
   ];
