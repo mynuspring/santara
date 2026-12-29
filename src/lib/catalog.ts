@@ -13,6 +13,7 @@ interface ProductRow {
   ingredients: string;
   allergens: string[];
   image_url: string | null;
+  sst_applies: boolean;
   available_from: string | null;
   available_until: string | null;
   sort: number;
@@ -64,6 +65,7 @@ export async function loadCatalog(): Promise<CatalogProduct[]> {
       ingredients: p.ingredients,
       allergens: p.allergens,
       imageUrl: p.image_url,
+      sstApplies: p.sst_applies,
       variants: p.product_variant
         .filter((v) => v.is_active)
         .sort((a, b) => a.sort - b.sort)

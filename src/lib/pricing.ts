@@ -31,6 +31,20 @@ export function shortLabel(label: string): string {
   return label.split(" (")[0];
 }
 
+/** Sales and Service Tax, added on top of menu prices. Each product can be switched to no SST. */
+export const SST_PERCENT = 6;
+
+/** SST on the total of the taxed lines, rounded once to the nearest sen. */
+export function sstOn(taxedCents: number, percent = SST_PERCENT): number {
+  return Math.round((taxedCents * percent) / 100);
+}
+
+/** What an order is worth to the shop: after refunds and without SST. Matches the `sale` view in the database. */
+export function netSalesCents(o: { total_cents: number; refunded_cents: number; sst_cents: number }): number {
+  const kept = o.total_cents - o.refunded_cents;
+  return kept - (o.total_cents > 0 ? Math.round((o.sst_cents * kept) / o.total_cents) : 0);
+}
+
 export interface CatalogOption {
   code: string;
   label: string;
@@ -57,6 +71,7 @@ export interface CatalogProduct {
   ingredients: string;
   allergens: string[];
   imageUrl: string | null;
+  sstApplies: boolean;
   variants: CatalogVariant[];
   options: CatalogOption[];
 }
@@ -78,7 +93,9 @@ export interface PricedLine {
   optionLabel: string | null;
   qty: number;
   unitPriceCents: number;
+  /** Before SST */
   lineTotalCents: number;
+  sstApplies: boolean;
   capacityUnits: number;
 }
 
@@ -92,6 +109,8 @@ export interface Quote {
   lines: PricedLine[];
   subtotalCents: number;
   discountCents: number;
+  sstPercent: number;
+  sstCents: number;
   totalCents: number;
   capacityUnits: number;
   itemCount: number;
@@ -160,6 +179,7 @@ export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
       qty: line.qty,
       unitPriceCents: unit,
       lineTotalCents: unit * line.qty,
+      sstApplies: product.sstApplies,
       capacityUnits: variant.capacityUnits * line.qty,
     });
   });
@@ -168,12 +188,15 @@ export function quote(catalog: CatalogProduct[], bag: BagLine[]): Quote {
   const capacityUnits = lines.reduce((s, l) => s + l.capacityUnits, 0);
   const itemCount = lines.reduce((s, l) => s + l.qty, 0);
   const discountCents = 0;
+  const sstCents = sstOn(lines.filter((l) => l.sstApplies).reduce((s, l) => s + l.lineTotalCents, 0));
 
   return {
     lines,
     subtotalCents,
     discountCents,
-    totalCents: subtotalCents - discountCents,
+    sstPercent: SST_PERCENT,
+    sstCents,
+    totalCents: subtotalCents - discountCents + sstCents,
     capacityUnits,
     itemCount,
     issues,

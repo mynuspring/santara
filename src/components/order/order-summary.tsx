@@ -7,6 +7,7 @@ import { shortLabel, type Quote } from "@/lib/pricing";
 import { formatRM } from "@/lib/money";
 import { formatBakeDate, formatHours } from "@/lib/time";
 import type { StepIndex } from "./store";
+import { OrderTotals } from "@/components/order-totals";
 import { card, cx } from "@/components/ui/styles";
 
 interface Props {
@@ -59,39 +60,38 @@ export function OrderSummary({ day, slot, quote, onEdit }: Props) {
 
 function SummaryBody({ day, slot, quote, onEdit }: Props) {
   return (
-    <dl className="mt-3 text-sm">
-      <Row label="Bake day" onEdit={() => onEdit(0)}>
-        {day ? formatBakeDate(day.date, { year: true }) : "Not chosen"}
-      </Row>
-      <Row label="Pick-up time" onEdit={day ? () => onEdit(0) : undefined}>
-        {slot ? formatHours(slot.from, slot.to) : "Not chosen"}
-      </Row>
-      <Row label="Get it">Pick-up at the outlet</Row>
-      <Row label="Items" onEdit={day ? () => onEdit(1) : undefined}>
-        {quote.lines.length === 0 ? (
-          "None yet"
-        ) : (
-          <ul className="space-y-1">
-            {quote.lines.map((l, i) => (
-              <li key={i} className="flex justify-between gap-2">
-                <span>
-                  {l.qty} × {l.productName}
-                  <span className="block text-xs text-muted">
-                    {[shortLabel(l.variantLabel), l.optionLabel, l.cut].filter(Boolean).join(" · ")}
+    <>
+      <dl className="mt-3 text-sm">
+        <Row label="Bake day" onEdit={() => onEdit(0)}>
+          {day ? formatBakeDate(day.date, { year: true }) : "Not chosen"}
+        </Row>
+        <Row label="Pick-up time" onEdit={day ? () => onEdit(0) : undefined}>
+          {slot ? formatHours(slot.from, slot.to) : "Not chosen"}
+        </Row>
+        <Row label="Get it">Pick-up at the outlet</Row>
+        <Row label="Items" onEdit={day ? () => onEdit(1) : undefined}>
+          {quote.lines.length === 0 ? (
+            "None yet"
+          ) : (
+            <ul className="space-y-1">
+              {quote.lines.map((l, i) => (
+                <li key={i} className="flex justify-between gap-2">
+                  <span>
+                    {l.qty} × {l.productName}
+                    <span className="block text-xs text-muted">
+                      {[shortLabel(l.variantLabel), l.optionLabel, l.cut, quote.sstCents > 0 && !l.sstApplies && "No SST"].filter(Boolean).join(" · ")}
+                    </span>
                   </span>
-                </span>
-                <span>{formatRM(l.lineTotalCents)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Row>
-      <div className="mt-3 flex justify-between border-t border-line pt-3 text-base font-bold">
-        <dt>Total</dt>
-        <dd>{formatRM(quote.totalCents)}</dd>
-      </div>
+                  <span>{formatRM(l.lineTotalCents)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Row>
+      </dl>
+      <OrderTotals {...quote} />
       <p className="mt-1 text-xs text-muted">No delivery fee. Pick-up is free.</p>
-    </dl>
+    </>
   );
 }
 

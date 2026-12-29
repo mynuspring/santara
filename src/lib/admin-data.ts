@@ -1,4 +1,5 @@
 import "server-only";
+import { netSalesCents } from "@/lib/pricing";
 import { db } from "@/lib/supabase/server";
 import { orderNoPattern } from "@/lib/order-no";
 import { addDays, dayRangeMY, todayMY } from "@/lib/time";
@@ -23,6 +24,7 @@ export interface AdminBakeDay {
   pendingOrders: number;
   /** Any order at all, test orders included */
   hasOrders: boolean;
+  /** After refunds, without SST */
   revenueCents: number;
   note: string | null;
 }
@@ -44,7 +46,7 @@ export async function listAdminBakeDays(
 
   const { data: orders, error: e2 } = await db()
     .from("orders")
-    .select("bake_day_id, status, capacity_units, total_cents, refunded_cents, hold_expires_at, is_test")
+    .select("bake_day_id, status, capacity_units, total_cents, refunded_cents, sst_cents, hold_expires_at, is_test")
     .in("bake_day_id", days.map((d) => d.id));
   if (e2) throw new Error(e2.message);
 
@@ -70,7 +72,7 @@ export async function listAdminBakeDays(
       paidOrders: paid.length,
       pendingOrders: held.length,
       hasOrders: all.length > 0,
-      revenueCents: paid.reduce((s, o) => s + o.total_cents - o.refunded_cents, 0),
+      revenueCents: paid.reduce((s, o) => s + netSalesCents(o), 0),
       note: d.note,
     };
   });
@@ -197,10 +199,10 @@ export async function getAdminOrder(orderNo: string) {
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, is_test, status, total_cents, refunded_cents, subtotal_cents, discount_cents, capacity_units, created_at, collected_at, paid_at, " +
+      "id, order_no, is_test, status, total_cents, refunded_cents, subtotal_cents, discount_cents, sst_percent, sst_cents, capacity_units, created_at, collected_at, paid_at, " +
         "hold_expires_at, collector_name, collector_phone, remarks, pickup_from, pickup_to, bag_count, labels_printed_at, " +
         "customer!inner (id, name, phone_e164, email), bake_day!inner (id, date, pickup_start, pickup_end), " +
-        "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents), " +
+        "order_item (product_name_snapshot, variant_label_snapshot, size, cut, option_label, qty, unit_price_cents, line_total_cents, sst_applies), " +
         "payment (provider_ref, amount_cents, method, status, created_at), " +
         "order_event (id, type, from_status, to_status, actor, data, created_at), " +
         "notification (template, recipient, status, attempts, error, sent_at)",

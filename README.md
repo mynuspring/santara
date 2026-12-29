@@ -163,6 +163,8 @@ The menu has three sections: Freshly Baked, Spreads, and Cookies & Snacks. Chang
 
 Each item is sold as a half and/or full size, or in one size (a bottle, a box, 3 pieces). Only Freshly Baked items use the day's capacity: 2 units each, 1 for a half loaf. Spreads and snacks use none.
 
+**SST:** menu prices are before SST. `SST_PERCENT` (6) in `src/lib/pricing.ts` is added on top at checkout for every product with `product.sst_applies` on, which is the default; the owner unticks "Charge 6% SST" on an item in `/admin/products` to leave it out. It is worked out on the total of the taxed lines and rounded once. Orders keep their own rate, amount and taxed lines. Sales figures leave SST out and Analytics > Sales shows the SST collected.
+
 Prices are in sen: RM 38.90 = `3890`. Price changes never alter existing orders, which keep a snapshot.
 
 ### WhatsApp

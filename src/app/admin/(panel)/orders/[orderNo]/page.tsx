@@ -8,6 +8,7 @@ import { waLink } from "@/lib/phone";
 import { StatusBadge, TestBadge, statusLabel } from "@/components/admin/status-badge";
 import { BagCount, CancelOrder, NoteForm, RefundForm, StatusButton } from "@/components/admin/order-buttons";
 import { DeleteTestOrders } from "@/components/admin/delete-test-orders";
+import { OrderTotals } from "@/components/order-totals";
 import { card, cx } from "@/components/ui/styles";
 
 const NEXT: Record<string, ("paid" | "in_production" | "completed")[]> = {
@@ -62,7 +63,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
                     <td className="py-2">
                       {i.qty} × {i.product_name_snapshot}
                       <span className="block text-xs text-muted">
-                        {[i.variant_label_snapshot, i.option_label, i.cut].filter(Boolean).join(" · ")}
+                        {[i.variant_label_snapshot, i.option_label, i.cut, o.sst_cents > 0 && !i.sst_applies && "No SST"].filter(Boolean).join(" · ")}
                       </span>
                     </td>
                     <td className="py-2 text-right">{formatRM(i.line_total_cents)}</td>
@@ -70,10 +71,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ord
                 ))}
               </tbody>
             </table>
-            <p className="mt-3 flex justify-between border-t border-line pt-3 font-bold">
-              <span>Total</span>
-              <span>{formatRM(o.total_cents)}</span>
-            </p>
+            <OrderTotals subtotalCents={o.subtotal_cents} discountCents={o.discount_cents} sstPercent={Number(o.sst_percent)} sstCents={o.sst_cents} totalCents={o.total_cents} />
           </section>
 
           <section className={cx(card, "p-5")}>

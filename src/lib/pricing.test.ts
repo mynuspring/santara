@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { byCategory, capacityUnitsFor, quote, unitsToFullCakes, type CatalogProduct } from "./pricing";
+import { byCategory, capacityUnitsFor, netSalesCents, quote, sstOn, unitsToFullCakes, type CatalogProduct } from "./pricing";
 
 const catalog: CatalogProduct[] = [
   {
-    id: "p1", slug: "classic", category: "fresh", name: "Classic", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null,
+    id: "p1", slug: "classic", category: "fresh", name: "Classic", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null, sstApplies: false,
     variants: [
       { id: "v-full", size: "full", label: "Full box", priceCents: 6800, capacityUnits: 2, cutOptions: ["16 pieces", "Uncut"] },
       { id: "v-half", size: "half", label: "Half box", priceCents: 3600, capacityUnits: 1, cutOptions: [] },
@@ -11,7 +11,7 @@ const catalog: CatalogProduct[] = [
     options: [],
   },
   {
-    id: "p2", slug: "choc", category: "fresh", name: "Choc", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null,
+    id: "p2", slug: "choc", category: "fresh", name: "Choc", shortDesc: "", description: "", ingredients: "", allergens: [], imageUrl: null, sstApplies: false,
     variants: [{ id: "c-full", size: "full", label: "Full box", priceCents: 7800, capacityUnits: 2, cutOptions: ["Uncut"] }],
     options: [
       { code: "milk", label: "Milk", description: "", priceDeltaCents: 0 },
@@ -60,6 +60,30 @@ describe("quote", () => {
   it("converts units to full cakes (1,000 units = 500 cakes)", () => {
     expect(unitsToFullCakes(1000)).toBe(500);
     expect(unitsToFullCakes(3)).toBe(1);
+  });
+});
+
+describe("SST", () => {
+  const taxed = catalog.map((p) => ({ ...p, sstApplies: p.id === "p1" }));
+  it("adds 6% on top of taxed items only", () => {
+    const q = quote(taxed, [
+      { variantId: "v-half", qty: 3 },
+      { variantId: "c-full", qty: 1, cut: "Uncut", optionCode: "milk" },
+    ]);
+    expect(q.subtotalCents).toBe(10800 + 7800);
+    expect(q.sstCents).toBe(648);
+    expect(q.totalCents).toBe(10800 + 7800 + 648);
+    expect(q.lines.map((l) => l.sstApplies)).toEqual([true, false]);
+  });
+  it("rounds once to the nearest sen", () => {
+    expect(sstOn(3890)).toBe(233); // 233.4
+    expect(sstOn(2 * 890)).toBe(107); // 106.8
+    expect(sstOn(25)).toBe(2); // 1.5
+  });
+  it("leaves SST and its share of refunds out of sales", () => {
+    expect(netSalesCents({ total_cents: 10600, refunded_cents: 0, sst_cents: 600 })).toBe(10000);
+    expect(netSalesCents({ total_cents: 10600, refunded_cents: 5300, sst_cents: 600 })).toBe(5000);
+    expect(netSalesCents({ total_cents: 0, refunded_cents: 0, sst_cents: 0 })).toBe(0);
   });
 });
 

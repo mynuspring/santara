@@ -4,7 +4,9 @@ import { QUIET_DAYS, type Period, type ProductRow } from "@/lib/analytics";
 
 /** What the analytics functions in the database return. Money is in sen. */
 export interface SalesTotals {
+  /** After refunds, without SST */
   sales_cents: number;
+  sst_cents: number;
   orders: number;
   items: number;
   checkouts: number;

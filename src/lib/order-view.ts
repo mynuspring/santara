@@ -14,6 +14,8 @@ export interface OrderView {
   remarks: string | null;
   subtotalCents: number;
   discountCents: number;
+  sstPercent: number;
+  sstCents: number;
   totalCents: number;
   holdExpiresAt: string | null;
   paidAt: string | null;
@@ -27,6 +29,7 @@ export interface OrderView {
     optionLabel: string | null;
     qty: number;
     lineTotalCents: number;
+    sstApplies: boolean;
   }[];
 }
 
@@ -35,9 +38,9 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, order_no, view_token_hash, status, is_test, collector_name, remarks, subtotal_cents, discount_cents, total_cents, hold_expires_at, paid_at, pickup_from, pickup_to, " +
+      "id, order_no, view_token_hash, status, is_test, collector_name, remarks, subtotal_cents, discount_cents, sst_percent, sst_cents, total_cents, hold_expires_at, paid_at, pickup_from, pickup_to, " +
         "customer (name), bake_day (id, date, pickup_start, pickup_end), " +
-        "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty, line_total_cents)",
+        "order_item (product_name_snapshot, variant_label_snapshot, cut, option_label, qty, line_total_cents, sst_applies)",
     )
     .eq("order_no", orderNo)
     .maybeSingle();
@@ -59,6 +62,8 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
     remarks: o.remarks,
     subtotalCents: o.subtotal_cents,
     discountCents: o.discount_cents,
+    sstPercent: Number(o.sst_percent),
+    sstCents: o.sst_cents,
     totalCents: o.total_cents,
     holdExpiresAt: o.hold_expires_at,
     paidAt: o.paid_at,
@@ -76,6 +81,7 @@ export async function getOrderForView(orderNo: string, token: string | null): Pr
       optionLabel: (i.option_label as string) ?? null,
       qty: i.qty as number,
       lineTotalCents: i.line_total_cents as number,
+      sstApplies: i.sst_applies as boolean,
     })),
   };
 }

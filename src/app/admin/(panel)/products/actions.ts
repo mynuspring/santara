@@ -143,6 +143,7 @@ export async function saveProduct(_prev: ProductResult | null, form: FormData): 
     available_from: v.availableFrom || null,
     available_until: v.availableUntil || null,
     is_active: form.get("isActive") === "on",
+    sst_applies: form.get("sstApplies") === "on",
     sort: v.sort,
   };
 

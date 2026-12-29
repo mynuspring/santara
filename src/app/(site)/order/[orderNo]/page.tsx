@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrderForView } from "@/lib/order-view";
 import { formatRM } from "@/lib/money";
+import { OrderTotals } from "@/components/order-totals";
 import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
 import { btn, card, cx } from "@/components/ui/styles";
@@ -133,17 +134,14 @@ export default async function OrderStatusPage({
               <span>
                 {i.qty} × {i.productName}
                 <span className="block text-xs text-muted">
-                  {[i.variantLabel, i.optionLabel, i.cut].filter(Boolean).join(" · ")}
+                  {[i.variantLabel, i.optionLabel, i.cut, order.sstCents > 0 && !i.sstApplies && "No SST"].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className="font-bold">{formatRM(i.lineTotalCents)}</span>
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex justify-between border-t border-line pt-3 font-bold">
-          <span>Total</span>
-          <span>{formatRM(order.totalCents)}</span>
-        </div>
+        <OrderTotals {...order} />
       </div>
 
       <p className="mt-6 text-sm text-muted">

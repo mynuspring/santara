@@ -51,6 +51,10 @@ export async function SalesTab({ period }: { period: Period }) {
         />
       </Stats>
 
+      <p className="mt-3 text-sm text-muted">
+        SST collected: <strong className="text-ink">{formatRM(c.sst_cents)}</strong>, after refunds. It is not counted in the sales figures.
+      </p>
+
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <Panel
           title="Sales over time"
