@@ -40,7 +40,7 @@ function WizardInner({ products, days, placeTestOrder }: WizardProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   const day = days.find((d) => d.id === bakeDayId) ?? null;
-  const slot = (day && pickupSlots(day.pickupStart, day.pickupEnd).find((s) => s.from === pickupFrom)) ?? null;
+  const slot = (day && pickupSlots(day.pickupStart, day.pickupEnd, day.slotMinutes).find((s) => s.from === pickupFrom)) ?? null;
   const q = useMemo(() => quote(products, bag), [products, bag]);
 
   // A saved draft may point at a day that has since closed or sold out.

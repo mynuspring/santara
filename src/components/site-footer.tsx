@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { OUTLET } from "@/lib/outlet";
+import { getPublicSchedule } from "@/lib/bake-defaults";
+import { openingText } from "@/lib/schedule";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const schedule = await getPublicSchedule();
   return (
     <footer className="overflow-hidden border-t border-line bg-surface">
       <div className="mx-auto grid max-w-[1120px] gap-10 px-5 pb-16 pt-16 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
@@ -20,7 +23,7 @@ export function SiteFooter() {
                 {l}
               </span>
             ))}
-            <span className="block text-muted">{OUTLET.hoursText}</span>
+            <span className="block text-muted">{openingText(schedule)}</span>
           </address>
           <a href={OUTLET.mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block underline decoration-line underline-offset-4 hover:decoration-ink">
             Get directions

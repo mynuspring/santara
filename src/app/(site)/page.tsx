@@ -2,8 +2,10 @@ import Link from "next/link";
 import { loadCatalog } from "@/lib/catalog";
 import { listBakeDays, type BakeDay } from "@/lib/bake-days";
 import type { CatalogProduct } from "@/lib/pricing";
-import { formatBakeDate, formatDateTime } from "@/lib/time";
+import { formatBakeDate, formatDateTime, formatHours } from "@/lib/time";
 import { OUTLET } from "@/lib/outlet";
+import { getPublicSchedule } from "@/lib/bake-defaults";
+import { cutoffText, openingText, weekdayText, type BakeDefaults } from "@/lib/schedule";
 import { ProductArt } from "@/components/product-art";
 import { FlavourArt, type Flavour } from "@/components/flavour-art";
 import { btn, cx } from "@/components/ui/styles";
@@ -35,18 +37,19 @@ const FLAVOURS: { key: Flavour; name: string; body: string }[] = [
   { key: "gula-melaka", name: "Gula melaka", body: "Dark palm sugar with a smoky, caramel depth." },
 ];
 
-const FAQ_TEASER: [string, string][] = [
+const faqTeaser = (s: BakeDefaults): [string, string][] => [
   ["Do you deliver?", "No, we're pick-up only. If you can't come, book your own Lalamove or Grab and give the rider your order number."],
-  ["When do orders close?", "At 11:59pm the night before each bake day, or earlier if the day sells out."],
+  ["When do orders close?", `Usually at ${cutoffText(s)}, or earlier if the day sells out. The order page shows the cut-off for each day.`],
   ["How do I pay?", "Online when you order: FPX, cards, DuitNow QR and e-wallets through HitPay."],
 ];
 
 const wrap = "mx-auto max-w-[1120px] px-5 lg:px-8";
 
 export default async function Home() {
-  const [products, days] = await Promise.all([
+  const [products, days, schedule] = await Promise.all([
     safe<CatalogProduct[]>(loadCatalog(), []),
     safe<BakeDay[]>(listBakeDays(30), []),
+    getPublicSchedule(),
   ]);
   const openDays = days.filter((d) => d.isOrderable).slice(0, 3);
 
@@ -151,9 +154,9 @@ export default async function Home() {
           <SectionHead eyebrow="How it works" title="Three steps to a fresh loaf" />
           <ol className="mt-14 grid gap-12 sm:grid-cols-3">
             {[
-              ["Pick a bake day", "We bake Fridays, Saturdays and Sundays. Orders close at 11:59pm the night before."],
+              ["Pick a bake day", `We bake ${weekdayText(schedule.weekdays).replace("Every", "every")}. Orders close at ${cutoffText(schedule)}.`],
               ["Choose your bakes", "Once you pick a day, the full menu opens. Pay securely by FPX, card or e-wallet."],
-              ["Collect it fresh", `From ${OUTLET.name}, 10am to 5pm on your bake day. Riders welcome.`],
+              ["Collect it fresh", `From ${OUTLET.name}, ${formatHours(schedule.pickupStart, schedule.pickupEnd)} on your bake day. Riders welcome.`],
             ].map(([title, body], i) => (
               <li key={title} className="border-t border-ink/80 pt-6">
                 <span aria-hidden="true" className="text-xs tabular-nums tracking-[0.2em] text-muted">
@@ -183,7 +186,7 @@ export default async function Home() {
                   {l}
                 </span>
               ))}
-              <span className="mt-1 block text-muted">{OUTLET.hoursText}</span>
+              <span className="mt-1 block text-muted">{openingText(schedule)}</span>
             </address>
             <div className="mt-6 flex flex-wrap gap-6 text-[15px] font-medium">
               <a href={OUTLET.mapsUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-line underline-offset-[6px] hover:decoration-ink">
@@ -197,7 +200,7 @@ export default async function Home() {
           <div>
             <p className="eyebrow">Good to know</p>
             <div className="mt-6 divide-y divide-line border-y border-line">
-              {FAQ_TEASER.map(([q, a]) => (
+              {faqTeaser(schedule).map(([q, a]) => (
                 <details key={q} className="group py-5">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] [&::-webkit-details-marker]:hidden">
                     {q}

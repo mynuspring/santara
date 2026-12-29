@@ -3,8 +3,8 @@
 Ordering website for Santara Bakehouse banana cakes. Customers pick a bake day, build a bag of cakes, pay through HitPay and collect from the outlet.
 
 - **Pick-up only** at 17 Ground Floor, Jalan Balai Polis, 50000 Kuala Lumpur, Friday to Sunday, 10am to 5pm. No delivery. Customers may send their own Lalamove or Grab rider with the order number.
-- **Bake days** default to Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: fresh bake = 2, half loaf = 1, spreads and snacks = 0).
-- **Orders close at 11:59pm MYT the day before** each bake day.
+- **Bake days** follow a weekly default set in the admin panel: at first Friday, Saturday and Sunday, **500 cakes each** (1,000 capacity units: fresh bake = 2, half loaf = 1, spreads and snacks = 0).
+- **Orders close at 11:59pm MYT the day before** each bake day, unless the default is changed.
 
 Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, HitPay hosted checkout, Vercel.
 
@@ -13,7 +13,7 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase Postgres, H
 | Area | Where |
 | --- | --- |
 | Database schema, capacity and payment rules | `supabase/migrations/` |
-| Menu and the next 6 bake days | `supabase/seed.sql` |
+| Menu and the coming bake days | `supabase/seed.sql` |
 | Database tests (capacity, cut-off, idempotent payment) | `supabase/tests/capacity.sql` |
 | Pricing (pure, shared by server and browser) | `src/lib/pricing.ts` |
 | Order creation, capacity hold, HitPay request | `src/lib/orders.ts`, `POST /api/orders` |
@@ -34,7 +34,7 @@ Staff use `/admin`, signing in with an email and password. A one-time email link
 | `/admin/test-orders` | Owner only: place an order without paying, to try the whole flow, and delete test orders afterwards |
 | `/admin/analytics` | Owner only: sales, customers and products for today, yesterday, this week, month to date or chosen dates, against a comparison period |
 | `/admin/customers` | Customers with paid orders, total spent and last purchase; search by name, phone or email. Each customer page shows their full purchase history |
-| `/admin/bake-days` | Add every Fri–Sun for the next N weeks or one date; change capacity, cut-off or status (open, closed, cancelled) |
+| `/admin/bake-days` | Owner only: the weekly default (open weekdays, pick-up times and interval, capacity, cut-off, weeks ahead), special opening and closing dates, and changes to a single day |
 | `/admin/bake-days/[id]/production` | Baking list (totals by cake, size, option and cut, from paid orders) and printable box labels |
 | `/admin/users` | Owner only: add users with a password and role, change a role, set a new password, turn access off |
 | `/admin/account` | Everyone: change your own password |
@@ -63,7 +63,7 @@ Expired holds stop counting towards capacity on their own; the cron job only tid
 
 ## From order to collection
 
-1. **New.** The customer chooses a day and a one-hour pick-up time within its pick-up hours (there is no limit per hour). Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels, or tick some orders and print only theirs. Each has the order number (`SNT-YYMMDD-XXXX`: the bake day, then a running number that starts at 0001 for each bake day), name, part of the phone number (`012***9204`), every item, pick-up time and a QR code that opens the order for signed-in staff. Longer orders print in two columns of smaller text, and very long ones carry on to a second label marked 2/2. Only orders without a label are included, so late orders print on their own.
+1. **New.** The customer chooses a day and a pick-up time within its pick-up hours (there is no limit per time). Paid orders appear on `/admin/collect`. Set how many bags an order fills (one by default), then print all the labels, or tick some orders and print only theirs. Each has the order number (`SNT-YYMMDD-XXXX`: the bake day, then a running number that starts at 0001 for each bake day), name, part of the phone number (`012***9204`), every item, pick-up time and a QR code that opens the order for signed-in staff. Longer orders print in two columns of smaller text, and very long ones carry on to a second label marked 2/2. Only orders without a label are included, so late orders print on their own.
 2. **Preparing.** Printing the labels moves those orders here by itself. Browsers don't report a cancelled print window, so a cancelled print counts too; print again from the same page or with "Reprint labels".
 3. **Collected.** Tick the orders handed over, on `/admin/collect` or `/admin/orders`, and mark them collected together. Or scan a label and mark that one. "Undo collected" returns an order to Preparing.
 
@@ -142,9 +142,11 @@ Supabase's built-in email sender is rate-limited to a few emails an hour, which 
 
 **Switching to live:** create a live API key and a live webhook endpoint in the live dashboard, then set `HITPAY_MODE=live`, `HITPAY_API_KEY` and `HITPAY_WEBHOOK_SALT` to the live values and redeploy. Test with one real low-value order before announcing.
 
-### Adding bake days
+### Bake days
 
-Use `/admin/bake-days`. You can also add days in the Supabase SQL editor; capacity, cut-off and pick-up hours fill in from settings:
+Use `/admin/bake-days`. The weekly default lives in the `setting` table and `sync_bake_days()` turns it into `bake_day` rows: when the default is saved, and nightly from the cron job. It only touches upcoming rows with `is_special = false`. A special opening, a closure or any edited day has `is_special = true` and stays as it is until "Use default" is pressed. Days with orders are never deleted; if their weekday is no longer open they close to new orders.
+
+You can also add days in the Supabase SQL editor (they count as special); capacity, cut-off and pick-up hours fill in from settings:
 
 ```sql
 insert into bake_day (date) values ('2027-01-08'), ('2027-01-09'), ('2027-01-10');
@@ -153,7 +155,7 @@ insert into bake_day (date) values ('2027-01-08'), ('2027-01-09'), ('2027-01-10'
 To change a day's capacity (in units, 2 per full cake): `update bake_day set capacity_units = 600 where date = '2027-01-08';`
 To close a day: `update bake_day set status = 'closed' where date = '2027-01-08';`
 
-Defaults live in the `setting` table (`default_capacity_units`, `cutoff_days_before`, `cutoff_local_time`, `hold_minutes`, `pickup_start`, `pickup_end`).
+Defaults live in the `setting` table (`default_capacity_units`, `cutoff_days_before`, `cutoff_local_time`, `hold_minutes`, `pickup_start`, `pickup_end`, `slot_minutes`, `open_weekdays`, `booking_weeks`). Change them in the admin panel, which also updates the upcoming days.
 
 ### Menu
 
@@ -173,7 +175,7 @@ Nothing sends a text at the moment. The channel and a Twilio sender are in `src/
 
 ### Cron
 
-`vercel.json` runs `/api/cron/tick` once a day (Vercel Hobby allows daily crons only). It expires lapsed holds and retries failed WhatsApp messages. On Vercel Pro, change the schedule to every 5 minutes (`*/5 * * * *`).
+`vercel.json` runs `/api/cron/tick` once a day (Vercel Hobby allows daily crons only). It expires lapsed holds, adds bake days from the weekly default and retries failed WhatsApp messages. On Vercel Pro, change the schedule to every 5 minutes (`*/5 * * * *`).
 
 ## Checks
 

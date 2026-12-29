@@ -26,7 +26,7 @@ export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const selected = days.find((d) => d.id === bakeDayId) ?? null;
 
-  const slots = selected ? pickupSlots(selected.pickupStart, selected.pickupEnd) : [];
+  const slots = selected ? pickupSlots(selected.pickupStart, selected.pickupEnd, selected.slotMinutes) : [];
   const slot = slots.find((s) => s.from === pickupFrom);
 
   // Months the customer can browse: this month up to the last month with a bake day.
@@ -183,7 +183,7 @@ export function StepWhen({ days, onNext }: { days: BakeDay[]; onNext: () => void
             <span className="text-muted"> · order by {formatDateTime(selected.cutoffAt)}</span>
           </p>
         ) : (
-          <p className="text-sm text-muted">Choose a highlighted day to see the menu. We bake Friday to Sunday.</p>
+          <p className="text-sm text-muted">Choose a highlighted day to see the menu.</p>
         )}
       </div>
 

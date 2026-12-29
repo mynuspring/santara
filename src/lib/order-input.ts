@@ -31,7 +31,7 @@ const stripTags = (s: string) => s.replace(/<[^>]*>/g, "").trim();
 export const orderInputSchema = z
   .object({
     bakeDayId: z.string().uuid(),
-    /** Start of the one-hour pick-up time, "10:00" */
+    /** Start of the pick-up time, "10:00" */
     pickupFrom: z
       .string({ message: "Please refresh the page and choose a pick-up time." })
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a pick-up time."),

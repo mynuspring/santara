@@ -31,12 +31,13 @@ export interface PickupSlot {
   to: string; // "11:00"
 }
 
-/** One-hour pick-up times within a day's hours; the last one is shorter if the hours don't divide evenly. */
-export function pickupSlots(start: string, end: string): PickupSlot[] {
+/** Pick-up times of `every` minutes within a day's hours; the last one is shorter if the hours don't divide evenly. */
+export function pickupSlots(start: string, end: string, every: number): PickupSlot[] {
   const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const slots: PickupSlot[] = [];
-  for (let m = mins(start); m < mins(end); m += 60) slots.push({ from: clock(m), to: clock(Math.min(m + 60, mins(end))) });
+  if (!(every > 0)) return slots;
+  for (let m = mins(start); m < mins(end); m += every) slots.push({ from: clock(m), to: clock(Math.min(m + every, mins(end))) });
   return slots;
 }
 

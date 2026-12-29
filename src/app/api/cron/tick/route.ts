@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Housekeeping, run by Vercel Cron (see vercel.json):
- * marks unpaid orders past their hold as expired, and retries queued messages.
+ * adds bake days from the weekly default as time moves on, marks unpaid orders past their hold as expired, and retries queued messages.
  * Capacity never depends on this job: expired holds stop counting on their own.
  */
 export async function GET(req: Request) {
@@ -17,6 +17,8 @@ export async function GET(req: Request) {
   }
   const { data: expired, error } = await db().rpc("expire_holds");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { data: bakeDays, error: syncError } = await db().rpc("sync_bake_days");
+  if (syncError) console.error("[cron] sync_bake_days", syncError);
   const messages = await processQueue();
-  return NextResponse.json({ expired, messages });
+  return NextResponse.json({ expired, bakeDays, messages });
 }

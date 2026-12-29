@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { listBakeDays } from "@/lib/bake-days";
 import { formatBakeDate, formatDateTime } from "@/lib/time";
-import { OUTLET } from "@/lib/outlet";
+import { getPublicSchedule } from "@/lib/bake-defaults";
+import { openingText } from "@/lib/schedule";
 
 /** Thin looping ribbon above the header with the next bake day and the pick-up basics. */
 export async function AnnouncementBar() {
@@ -14,10 +15,11 @@ export async function AnnouncementBar() {
     console.error(err);
   }
 
+  const schedule = await getPublicSchedule();
   const items = [
     next ? `Next bake day: ${formatBakeDate(next.date)}` : "New bake days open soon",
     next ? `Orders close ${formatDateTime(next.cutoffAt)}` : "Baked fresh to order",
-    `Pick-up ${OUTLET.hoursText}`,
+    `Pick-up ${openingText(schedule)}`,
     "Riders welcome: send your Lalamove or Grab",
   ];
 
